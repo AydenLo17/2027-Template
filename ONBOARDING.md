@@ -31,14 +31,15 @@ drive and vision code is a real step up in difficulty, so it comes last on purpo
 3. **`subsystems/flywheel/Flywheel.java`** — the same shape again, so the pattern sticks.
 4. **`Robot.java`** — how the subsystems are owned in one place, and how `stow()` / `intake()` /
    `score()` combine two mechanisms into one command.
-5. **`opmodes/TeleopOpMode.java`** — how controller buttons get wired to those commands.
-6. **`opmodes/UtilityOpMode.java`** — the third mode kind, tiny.
-7. **`opmodes/DriveDistanceOpMode.java`** + **`commands/DriveDistance.java`** — the simplest auto,
+5. **`opmodes/teleop/TeleopOpMode.java`** — how controller buttons get wired to those commands.
+6. **`opmodes/utility/UtilityOpMode.java`** — the third mode kind, tiny.
+7. **`opmodes/auto/DriveDistanceOpMode.java`** + **`commands/DriveDistance.java`** — the simplest auto,
    and your first **closed loop**: drive 2 meters and stop.
-8. **`opmodes/StateMachineTeleop.java`** — teleop as named states + transitions instead of
+8. **`opmodes/teleop/StateMachineTeleop.java`** — teleop as named states + transitions instead of
    hold-a-button.
 
-One OpMode of each kind ships here, as a starting point to copy. `commands/DriveToPose.java` is the
+OpModes are filed by kind in `opmodes/auto/`, `opmodes/teleop/` and `opmodes/utility/`; copy the
+closest one when adding a new mode. `commands/DriveToPose.java` is the
 field-relative auto step to reach for once "drive 2 meters" isn't enough.
 
 **Advanced — don't start here.** This is real, working code, but it layers PID, feedforward, motion
@@ -47,10 +48,9 @@ comfortable:
 
 - `subsystems/DriveMechanism.java` — the swerve wrapper.
 - `commands/DriveToPose.java`, `commands/DriveToTag.java` — drive to a field pose / to an AprilTag.
-- `commands/FollowTrajectory.java` + `opmodes/ChoreoExampleOpMode.java` — follow a path drawn in
-  the Choreo app.
-- `opmodes/TwoPieceOpMode.java` — a full auto (score, drive, intake, drive back, score) written as
-  one coroutine. This is the auto to copy.
+- `commands/FollowTrajectory.java` — follow a path drawn in the Choreo app.
+- `opmodes/auto/TwoPieceOpMode.java` — a full auto (score, drive, intake, drive back, score)
+  written as one coroutine. This is the auto to copy.
 - `subsystems/vision/Vision.java` — feeds AprilTag pose estimates from the cameras (LimelightLib
   vendordep) into the drivetrain's pose estimator.
 - `subsystems/CommandSwerveDrivetrain.java`, `generated/TunerConstants.java` — generated
@@ -144,8 +144,8 @@ three rows) is as far as most routines ever need to go:**
 | Advanced: a hold spanning many steps, loops, branches | coroutine: `fork` holds, `await` finishers | `fork` never waits; only `await` waits |
 
 Coroutines are taught in the **workshop repo** (branch `6-Coroutines`);
-`opmodes/TwoPieceOpMode.java` here is a full auto written as one, and
-`opmodes/StateMachineTeleop.java` shows teleop as a state machine.
+`opmodes/auto/TwoPieceOpMode.java` here is a full auto written as one, and
+`opmodes/teleop/StateMachineTeleop.java` shows teleop as a state machine.
 
 Tip: `.withTimeout(seconds)` on any `.until(...)` step is the seatbelt — if a mechanism never
 quite reaches its setpoint, the auto moves on instead of burning the whole period stuck.
@@ -157,7 +157,7 @@ compile error** — the mode just silently doesn't appear. Check, in order:
 
 1. Is the class **`public`** and **not `abstract`**?
 2. Is it annotated **`@Teleop` / `@Autonomous` / `@Utility`** with a `name = "..."`?
-3. Is it in **`frc.robot`** or a subpackage (we use `frc.robot.opmodes`)?
+3. Is it in **`frc.robot`** or a subpackage (we use `frc.robot.opmodes.auto` / `.teleop` / `.utility`)?
 4. Does it have a **public constructor** taking `(Robot robot)` (or no arguments)?
 5. **Read the driver station console.** Selecting a mode prints
    `********** Creating OpMode <name> **********` (and enabling prints `Starting OpMode`), so a

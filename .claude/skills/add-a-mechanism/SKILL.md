@@ -158,7 +158,7 @@ the `log-reading` skill.
 
 ## Part 2 — A new OpMode
 
-Create `src/main/java/frc/robot/opmodes/<Name>OpMode.java`:
+Create `src/main/java/frc/robot/opmodes/<auto|teleop|utility>/<Name>OpMode.java` (the folder matching its annotation):
 
 ```java
 @Autonomous(name = "4 - Score And Leave")
@@ -184,7 +184,7 @@ public class ScoreAndLeaveOpMode extends PeriodicOpMode {
 - Author field poses **blue-origin**; [DriveToPose](src/main/java/frc/robot/commands/DriveToPose.java)
   flips them for red. See the `game-info` skill.
 - For a path, draw it in Choreo and copy
-  [TwoPieceOpMode](src/main/java/frc/robot/opmodes/TwoPieceOpMode.java): load paths by their
+  [TwoPieceOpMode](src/main/java/frc/robot/opmodes/auto/TwoPieceOpMode.java): load paths by their
   generated `ChoreoTraj` name, `await` `FollowTrajectory.follow(...)`, `fork` mechanism holds, and
   time actions off event markers with `FollowTrajectory.eventTime(...)`. After a `fork` of a hold,
   `yield()` once before waiting on `atPosition()` - see step 4's first-loop trap.

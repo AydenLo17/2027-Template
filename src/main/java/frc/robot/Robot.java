@@ -23,7 +23,7 @@ import org.wpilib.command3.Scheduler;
 
 /**
  * Owns the robot's shared hardware. There is no {@code RobotContainer}: subsystems live here as
- * public fields, and each OpMode in {@code frc.robot.opmodes} reaches them through the {@link
+ * public fields, and each OpMode in {@code frc.robot.opmodes.*} reaches them through the {@link
  * Robot} it is constructed with.
  */
 public class Robot extends LoggedOpModeRobot {

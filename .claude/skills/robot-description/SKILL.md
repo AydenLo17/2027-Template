@@ -57,14 +57,13 @@ constructor taking `(Robot robot)` (or no args). Selecting a mode prints
 
 | File | Annotation | What it does |
 | --- | --- | --- |
-| [TeleopOpMode.java](src/main/java/frc/robot/opmodes/TeleopOpMode.java) | `@Teleop("Teleop")` | Driver experience. Xbox controller on port 0; field-centric swerve as the drivetrain default command. **LT** = `intake()`, **RB** = `score()`, **RT** = `stow()` (superstructure presets, `whileTrue`); **A** = `DriveToTag` align (camera `robot.limelightBR`); **Y** = `autoScore()` (arm to scoring pose + flywheel spin-up; releasing **Y** stops the flywheel). |
-| [StateMachineTeleop.java](src/main/java/frc/robot/opmodes/StateMachineTeleop.java) | `@Teleop("State Machine (no driving)")` | The superstructure as a Commands-v3 `StateMachine`: named states (stowed/pickup/prep/scoring), `when(...)` / `whenComplete()` transitions, enter/exit hooks. No drive controls — a superstructure showcase. |
-| [DriveDistanceOpMode.java](src/main/java/frc/robot/opmodes/DriveDistanceOpMode.java) | `@Autonomous("Drive 2 Meters")` | The simplest auto and the first closed loop: one [DriveDistance](src/main/java/frc/robot/commands/DriveDistance.java) with a `.withTimeout(...)` seatbelt. No field frame, no alliance, no profile. |
-| [ChoreoExampleOpMode.java](src/main/java/frc/robot/opmodes/ChoreoExampleOpMode.java) | `@Autonomous("Choreo Example")` | Follows the Choreo path `Example`, written as a coroutine: `await` the pose reset, then `await` the path. The shape to copy for real autos. |
-| [TwoPieceOpMode.java](src/main/java/frc/robot/opmodes/TwoPieceOpMode.java) | `@Autonomous("Two Piece")` | Score the preload, follow `ScoreToPickup` (arm drops to intake at its `intake` event marker), follow `PickupToScore`, score again. One coroutine: `await` for steps that finish, `fork` for holds; forking a hold on the arm + flywheel replaces the previous one. Runs on both alliances in CI. |
-| [UtilityOpMode.java](src/main/java/frc/robot/opmodes/UtilityOpMode.java) | `@Utility("Stow")` | Safe off-field pose (arm vertical, flywheel stopped). `@Utility` is the renamed 2027 "Test" mode. |
+| [TeleopOpMode.java](src/main/java/frc/robot/opmodes/teleop/TeleopOpMode.java) | `@Teleop("Teleop")` | Driver experience. Xbox controller on port 0; field-centric swerve as the drivetrain default command. **LT** = `intake()`, **RB** = `score()`, **RT** = `stow()` (superstructure presets, `whileTrue`); **A** = `DriveToTag` align (camera `robot.limelightBR`); **Y** = `autoScore()` (arm to scoring pose + flywheel spin-up; releasing **Y** stops the flywheel). |
+| [StateMachineTeleop.java](src/main/java/frc/robot/opmodes/teleop/StateMachineTeleop.java) | `@Teleop("State Machine (no driving)")` | The superstructure as a Commands-v3 `StateMachine`: named states (stowed/pickup/prep/scoring), `when(...)` / `whenComplete()` transitions, enter/exit hooks. No drive controls — a superstructure showcase. |
+| [DriveDistanceOpMode.java](src/main/java/frc/robot/opmodes/auto/DriveDistanceOpMode.java) | `@Autonomous("Drive 2 Meters")` | The simplest auto and the first closed loop: one [DriveDistance](src/main/java/frc/robot/commands/DriveDistance.java) with a `.withTimeout(...)` seatbelt. No field frame, no alliance, no profile. |
+| [TwoPieceOpMode.java](src/main/java/frc/robot/opmodes/auto/TwoPieceOpMode.java) | `@Autonomous("Two Piece")` | Score the preload, follow `ScoreToPickup` (arm drops to intake at its `intake` event marker), follow `PickupToScore`, score again. One coroutine: `await` for steps that finish, `fork` for holds; forking a hold on the arm + flywheel replaces the previous one. Runs on both alliances in CI. |
+| [UtilityOpMode.java](src/main/java/frc/robot/opmodes/utility/UtilityOpMode.java) | `@Utility("Stow")` | Safe off-field pose (arm vertical, flywheel stopped). `@Utility` is the renamed 2027 "Test" mode. |
 
-One OpMode of each kind ships, as a starting point to copy. Add a routine = add another annotated class. `start()` schedules the command, `end()` cancels it.
+OpModes are filed by kind: `opmodes/auto/`, `opmodes/teleop/`, `opmodes/utility/` (folders are for people; discovery scans all of `frc.robot`). Add a routine = add another annotated class in the matching folder. `start()` schedules the command, `end()` cancels it.
 
 ## Subsystems — [src/main/java/frc/robot/subsystems/](src/main/java/frc/robot/subsystems/)
 
@@ -123,7 +122,7 @@ maple-sim.
   paths the robot can't follow. All of them are sim placeholders until there is a real robot.
 - Choreo's codegen writes [generated/ChoreoTraj.java](src/main/java/frc/robot/generated/ChoreoTraj.java)
   (path names, start/end poses, times) and `ChoreoVars.java`. Refer to paths as
-  `ChoreoTraj.Example.name()`, not a string, so a renamed path is a compile error. Keep
+  `ChoreoTraj.ScoreToPickup.name()`, not a string, so a renamed path is a compile error. Keep
   "Include ChoreoLib-specific Helpers" **off**: those use ChoreoLib's `AutoFactory`, which is
   Commands v2.
 - [FollowTrajectory](src/main/java/frc/robot/commands/FollowTrajectory.java) is our v3 follower:
