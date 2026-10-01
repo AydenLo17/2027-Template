@@ -12,7 +12,7 @@ For running in simulation instead, see the `run-sim` skill.
 ## Building
 
 ```bash
-./gradlew build -Dorg.gradle.java.home=C:/Users/Public/wpilib/2027_alpha5/jdk
+./gradlew build -Dorg.gradle.java.home=C:/Users/Public/wpilib/2027_alpha7/jdk
 ```
 
 **The JDK override is mandatory from the command line.** This project is Java 25 source/target, and
@@ -50,7 +50,7 @@ files as a side effect of building**. Two consequences:
 ## Deploying to the robot
 
 ```bash
-./gradlew deploy -Dorg.gradle.java.home=C:/Users/Public/wpilib/2027_alpha5/jdk
+./gradlew deploy -Dorg.gradle.java.home=C:/Users/Public/wpilib/2027_alpha7/jdk
 ```
 
 **The target is SystemCore, not a roboRIO.** The Gradle target is named `systemcore`
@@ -59,7 +59,7 @@ files as a side effect of building**. Two consequences:
 Anything you remember about `/home/lvuser` or `frcUserProgram` does not apply.
 
 Team number comes from [.wpilib/wpilib_preferences.json](.wpilib/wpilib_preferences.json)
-(`5712`), which also pins `projectYear` to `2027_alpha5` — the same toolchain the JDK path above
+(`5712`), which also pins `projectYear` to `2027_alpha7` — the same toolchain the JDK path above
 points at.
 
 ### Before you deploy
@@ -76,12 +76,13 @@ Deploying is the only thing here with real-world consequences — a robot can mo
 
 ### After deploying
 
-- Watch the driver station console for `********** Starting OpMode <name> **********`. OpModes are
+- Watch the driver station console: selecting an OpMode prints
+  `********** Creating OpMode <name> **********`, enabling prints `Starting OpMode`. OpModes are
   discovered at runtime, so a missing one is silent — see the `add-a-mechanism` skill.
 - Logs land on the USB drive at `/U/logs`, not in `./logs` (that's sim). See the `log-reading` skill.
 
 ## Alpha-software caveat
 
-WPILib is pinned to `2027.0.0-alpha-6` on purpose, and Phoenix to `26.50.0-alpha-1`. The OpMode and
+WPILib is pinned to `2027.0.0-alpha-7` on purpose, and Phoenix to `26.70.0-alpha-2`. The OpMode and
 Commands-v3 APIs still move between alphas. **Don't bump versions casually** — a version bump is a
 migration, not an upgrade. See the comment block at the top of [build.gradle](build.gradle).

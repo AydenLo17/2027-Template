@@ -56,10 +56,10 @@ def act(host, device, action, **extra):
 
 
 def expected_firmware():
-    """The device firmware the pinned Phoenix vendordep expects, e.g. 26.50.0-alpha-1 -> 26.
+    """The device firmware the pinned Phoenix vendordep expects, e.g. 26.70.0-alpha-2 -> 26.
 
     MAJOR version only. An alpha vendordep's minor version runs ahead of any released device
-    firmware - 26.50.0-alpha-1 has no matching 26.50.x CRF and never will - so comparing more
+    firmware - 26.70.0-alpha-2 has no matching 26.70.x CRF and never will - so comparing more
     than the major flags every device on the bus forever.
     """
     for path in VENDORDEPS.glob("Phoenix6*.json"):

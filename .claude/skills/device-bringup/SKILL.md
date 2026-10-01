@@ -32,7 +32,7 @@ python tools/devices.py --host 10.TE.AM.2 list # a real robot
 
 ```
 16 devices
-vendordep 26.50.0-alpha-1 expects firmware 26.50.0.x
+vendordep 26.70.0-alpha-2 expects firmware 26.x
 
   ID   0  Talon FX vers. C       26.50.0.0 (Phoenix 6)   <- ID 0 - factory default, probably the one you just plugged in
   ID  31  Talon FX vers. C       26.50.0.0 (Phoenix 6)
@@ -43,7 +43,7 @@ It flags **ID 0** (factory default — almost always the thing you just plugged 
 and any firmware whose **major** version does not match the pinned vendordep.
 
 Only the major is compared, on purpose. An alpha vendordep's minor version runs ahead of every
-released firmware: `26.50.0-alpha-1` has no matching `26.50.x` CRF and never will, because the 2027
+released firmware: `26.70.0-alpha-2` has no matching `26.70.x` CRF and never will, because the 2027
 alpha library runs on 2026-season (`26.x`) device firmware. Comparing more than the major flags
 every device on the bus forever. Before hunting for a version, check what actually exists in
 [CTRE's firmware-index.json](https://github.com/CrossTheRoadElec/Phoenix-Releases/blob/master/firmware-index.json)
@@ -90,7 +90,7 @@ So split it. `BringUp` only needs the devices to exist — not gains, not feedba
 commands:
 
 ```java
-public class Wrist extends Mechanism {
+public class Wrist implements Mechanism {
   private final LoggedTalonFX motor = new LoggedTalonFX(41, TunerConstants.kCANBus, "Wrist");
   private final LoggedCANcoder encoder = new LoggedCANcoder(42, TunerConstants.kCANBus, "Wrist");
 }
@@ -200,8 +200,10 @@ Hold the *final* pose until the run ends, rather than trying to hit a moment. Th
 log is then the reading, so exact timing stops mattering — useful because whoever is running Gradle
 cannot cue you mid-run.
 
-**2. Open loop, held voltages.** The **Flywheel Volts** `@Utility` OpMode holds a few voltages and
-the report fits kV as the *slope* of volts against rps:
+**2. Open loop, held voltages.** A `@Utility` OpMode that holds a few `VoltageOut` steps (e.g. 1, 2,
+3 V, a few seconds each) lets the report fit kV as the *slope* of volts against rps. The template
+no longer ships one (the old **Flywheel Volts** OpMode was removed in the slim-down), so add one
+named that for the bring-up and delete it after:
 
 ```powershell
 ./gradlew simulateJavaAgent -PhwSim '-Pmode=utility:Flywheel Volts'

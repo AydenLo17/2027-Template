@@ -8,7 +8,8 @@
 //   - AprilTagFieldLayout moved to org.wpilib.fields.Field
 //   - Simulation runs through the application plugin's `run` task; simulateJava below is an alias
 // LoggedOpModeRobot.java is AdvantageKit main's copy plus two TEMPORARY shims; delete it once an
-// AdvantageKit release ships LoggedOpModeRobot. See ONBOARDING.md for the OpMode wiring model.
+// AdvantageKit release ships LoggedOpModeRobot (tools/upstream_drift.sh diffs it against upstream).
+// See ONBOARDING.md for the OpMode wiring model.
 plugins {
     id "java"
     id "application"
@@ -272,7 +273,7 @@ tasks.register('checkReplaySafety') {
             f.eachLine { line, n ->
                 if (line.trim().startsWith('//')) return
                 if (line.contains('Utils.getCurrentTimeSeconds')) {
-                    offenders << "  ${f.name}:${n}   Utils.getCurrentTimeSeconds() - use RobotController.getTime()"
+                    offenders << "  ${f.name}:${n}   Utils.getCurrentTimeSeconds() - use Timer.getTimestamp()"
                 }
             }
         }

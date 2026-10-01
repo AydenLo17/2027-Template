@@ -18,9 +18,9 @@ point, not a game-specific robot**: the [Arm](src/main/java/frc/robot/subsystems
 [Flywheel](src/main/java/frc/robot/subsystems/flywheel/Flywheel.java), and superstructure
 [poses](src/main/java/frc/robot/Robot.java) (`stow`/`intake`/`score`) are
 **illustrative examples** of intake-and-shoot mechanics, not the real season's mechanisms. There are
-**no scoring-zone poses yet.** Field dimensions come from the `AprilTagFieldLayout` loaded in
+**no scoring-zone poses yet.** Field dimensions come from the WPILib `Field` loaded in
 [AllianceFlip](src/main/java/frc/robot/utils/AllianceFlip.java), currently the **2026** field
-(`AprilTagFields.kDefaultField`) because WPILib has not shipped a 2027 layout.
+(`Fields.DEFAULT_FIELD` = `FRC_2026_REBUILT_WELDED`) because WPILib has not shipped a 2027 one.
 
 When you implement the real game, fill in the TODO sections below and update this skill.
 
@@ -45,8 +45,9 @@ Respect these as project conventions rather than re-deriving them:
   [AllianceFlip](src/main/java/frc/robot/utils/AllianceFlip.java) does the **ROTATE** symmetry recent
   fields use (`x → fieldLength - x`, `y → fieldWidth - y`, `θ → θ + 180°`), reading alliance via
   `MatchState.getAlliance()` and treating an unknown alliance as blue. Field dimensions come from
-  `AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField)`, so they track the season instead of
-  being hardcoded — **`kDefaultField` is still the 2026 field; swap it when WPILib ships 2027.**
+  `Field.loadField(Fields.DEFAULT_FIELD)` (`org.wpilib.fields`, which replaced `AprilTagFieldLayout`
+  in alpha-7), so they track the season instead of being hardcoded — **`DEFAULT_FIELD` is still the
+  2026 field; swap it when WPILib ships 2027.**
   [DriveToPose](src/main/java/frc/robot/commands/DriveToPose.java) calls `AllianceFlip.apply` in
   `initialize()` (not in the constructor — the alliance isn't known when an OpMode is built), so
   passing it a blue pose is all a routine ever needs to do. **Don't copy MIRROR-symmetry flip code
@@ -73,8 +74,9 @@ Respect these as project conventions rather than re-deriving them:
 - **Vision trust lives in our code, not the library.** LimelightLib is configured permissively and
   only rejects structurally broken frames; the distance gate, tag-count gates and standard-deviation
   maths are in `Vision.java` so they can be re-tuned against a recorded match. See `run-replay`.
-- For canonical tag IDs / poses, use the season's WPILib `AprilTagFieldLayout` (not yet loaded in
-  code) and the Limelight's field map. Don't assume a prior season's tag layout.
+- For canonical tag IDs / poses, use the season's WPILib `Field` (`Field.getTagPose(id)` /
+  `getTags()`; loaded in `AllianceFlip` but only its size is used so far) and the Limelight's field
+  map. Don't assume a prior season's tag layout.
 
 ## Field zones / scoring locations
 
@@ -86,7 +88,7 @@ Respect these as project conventions rather than re-deriving them:
 > | --- | --- | --- |
 > | `STATION_LEFT` | … | … |
 >
-> Until then, the **official game manual** and the season `AprilTagFieldLayout` are the source of
+> Until then, the **official game manual** and the season WPILib `Field` are the source of
 > truth for dimensions and zone names. Don't invent coordinates from memory.
 
 ## Game-piece handling
@@ -99,7 +101,7 @@ Respect these as project conventions rather than re-deriving them:
 
 1. **The current season's FRC game manual** — rules, field dimensions, scoring. Source of truth over
    anything here.
-2. **The season `AprilTagFieldLayout`** — tag IDs/poses.
+2. **The season WPILib `Field`** (`org.wpilib.fields.Fields`) — tag IDs/poses.
 3. The code itself — [TunerConstants](src/main/java/frc/robot/generated/TunerConstants.java) (robot
    geometry), the OpModes ([opmodes/](src/main/java/frc/robot/opmodes/)) for what routines exist.
 

@@ -333,7 +333,8 @@ public class LoggedLimelight implements LoggedHardware.Device {
   // same topic through the legacy entry API, which cannot set a send period - so the topic sits at
   // NetworkTables' 100 ms default and the library flushes ALL of NetworkTables after every write to
   // compensate. A period does the same job without touching every other topic.
-  // Table/key/array layout read out of limelightlib-java 2.0.0-beta2; recheck them on a bump.
+  // Table/key/array layout read out of limelightlib-java 2.0.0-beta9-alpha7; recheck them on a
+  // bump.
   private static final DoubleArrayPublisher SHARED_ORIENTATION =
       NetworkTableInstance.getDefault()
           .getTable("limelightshared")

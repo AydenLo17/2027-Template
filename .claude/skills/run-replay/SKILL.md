@@ -112,8 +112,8 @@ Replays and then compares every output key. With the code unchanged the two must
 do not, **some value is still coming from hardware instead of the log** and replay is quietly
 lying to you. Run it after touching anything in `frc/robot/hardware`.
 
-It ignores `Logger/*` and `LoggedRobot/*` — AdvantageKit's own timing telemetry measures elapsed
-wall clock, which is *meant* to differ when replay runs 33x faster.
+It ignores `Logger/*`, `LoggedRobot/*` and `LoggedOpModeRobot/*` — AdvantageKit's own timing and
+GC telemetry measures elapsed wall clock, which is *meant* to differ when replay runs 33x faster.
 
 ## Rules that keep replay working
 
@@ -127,7 +127,8 @@ wall clock, which is *meant* to differ when replay runs 33x faster.
    still guards on `RunMode.current() == SIM` where it lives.
 3. **Never use `Utils.getCurrentTimeSeconds()`** (Phoenix's clock). AdvantageKit does not redirect
    it, so during replay it runs at wall-clock speed while the log runs 33x faster — anything timing
-   itself with it never finishes. Use `RobotController.getTime() / 1.0e6`. Also build-checked.
+   itself with it never finishes. Use `Timer.getTimestamp()` (seconds). Also build-checked. Note `RobotController.getTime()` is
+   **nanoseconds** since alpha-7 — dividing it by `1e6` as the old code did makes time run 1000x fast.
 4. **Guard sim physics on `RunMode.current() == SIM`, not `isSimulation()`.** Replay *is*
    simulation to WPILib, and re-running physics would fight the logged values.
 5. **Read sensors through `LoggedHardware.refreshAll()`**, which [Robot.java](../../src/main/java/frc/robot/Robot.java)
@@ -154,19 +155,20 @@ wall clock, which is *meant* to differ when replay runs 33x faster.
 - [Robot.java](../../src/main/java/frc/robot/Robot.java) — sets the replay source, and calls
   `setUseTiming(false)` so the loop free-runs instead of sleeping 5 ms per cycle (~6x, CPU-bound).
 - [LoggedOpModeRobot.java](../../src/main/java/org/littletonrobotics/junction/LoggedOpModeRobot.java)
-  — **our own class, written to be handed to AdvantageKit.** It is what `LoggedRobot` is for
-  `TimedRobot`: WPILib's `OpModeRobot.startCompetition()` is `final` and drives its loop from
+  — AdvantageKit's `LoggedOpModeRobot`, copied from AdvantageKit `main` (Mechanical-Advantage/
+  AdvantageKit#283) because no release ships it yet. It is what `LoggedRobot` is for `TimedRobot`:
+  WPILib's `OpModeRobot.startCompetition()` is `final` and drives its loop from
   `PeriodicPriorityQueue`, so there is no way to wrap the logging hooks around a cycle or to
-  free-run it. This copies the opmode registration and lifecycle, runs everything from one
-  periodic callback, and owns the loop. Delete it once AdvantageKit ships the equivalent.
+  free-run it. Two `TEMPORARY` shims cover `Logger` changes from the same PR that are not released
+  (the robot-base check, and GC stats under `LoggedOpModeRobot/`). Delete the file once an
+  AdvantageKit release includes it; `tools/upstream_drift.sh` diffs it against `main`.
 
   Two things in it are load-bearing for replay, and both bite quietly:
 
-  1. The driver station is refreshed at the **end** of a cycle, for the next one, because that is
-     where AdvantageKit saves the DS state (`Logger.periodicAfterUser`). Refresh it at the top of
-     a cycle instead and a DS change arriving mid-cycle is recorded into the entry the cycle
-     already acted on without it — replay applies it one cycle early and every enable and opmode
-     transition shifts. At 200 Hz that broke about half of all runs.
-  2. `addPeriodic` and an opmode's `getCallbacks()` run inline at whole multiples of the loop
-     period, not from a queue, so one log cycle is always one whole robot cycle.
+  1. The driver station is refreshed **after** `Logger.periodicBeforeUser()` and before any user
+     code, because that is where replay loads the logged DS state. Read it anywhere else and a DS
+     change lands one cycle early or late in replay, so every enable and opmode transition shifts.
+  2. There are no custom periodic callbacks: robot-level `addPeriodic` does not exist and an
+     OpMode's own callbacks are ignored with a warning, so one log cycle is always one whole robot
+     cycle. Use `Scheduler.getDefault().addPeriodic(...)`, which runs inside the scheduler.
 - [ReplayCheck.java](../../src/test/java/frc/robot/ReplayCheck.java) — the comparison.

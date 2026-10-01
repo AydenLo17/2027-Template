@@ -18,12 +18,14 @@ the procedure.
 
 ### 1. Create the class
 
-`src/main/java/frc/robot/subsystems/<name>/<Name>.java`, `extends Mechanism`.
+`src/main/java/frc/robot/subsystems/<name>/<Name>.java`, `implements Mechanism`. (`Mechanism` is
+an interface since alpha-7, so `extends` is a compile error. Its name defaults to the class name;
+override `getName()` if you want a different one in the log.)
 
 The three rules that define the shape:
 
 - **Own the hardware.** The `LoggedTalonFX` / `LoggedCANcoder` are `private final` fields here and
-  nowhere else. Use the wrappers in [frc/robot/hardware](../../src/main/java/frc/robot/hardware),
+  nowhere else. Use the wrappers in [frc/robot/hardware](src/main/java/frc/robot/hardware),
   never a bare `TalonFX` — a raw device reads CAN instead of the log and silently stops replaying.
   `checkReplaySafety` fails the build if you use one. See the **run-replay** skill.
 - **Keep setters private.** No public `setSpeed()`. The scheduler can only stop two things fighting
@@ -177,13 +179,15 @@ public class ScoreAndLeaveOpMode extends PeriodicOpMode {
 - Build bindings and routines in the **constructor** — that's the `configureBindings()` equivalent,
   and bindings made there are automatically scoped to this OpMode.
 - Put a `.withTimeout(...)` on any step that waits on a sensor.
+- Don't register `addPeriodic` callbacks on the OpMode — `LoggedOpModeRobot` ignores them so replay
+  stays exact. Use `Scheduler.getDefault().addPeriodic(...)` instead.
 - Author field poses **blue-origin**; [DriveToPose](src/main/java/frc/robot/commands/DriveToPose.java)
   flips them for red. See the `game-info` skill.
 
 **It doesn't appear on the driver station?** Public, non-abstract, annotated with a `name`, in
 `frc.robot` or a subpackage, with a `(Robot robot)` or no-arg public constructor. Discovery is at
 runtime, so a mistake is silent — check the DS console for
-`********** Starting OpMode <name> **********`.
+`********** Creating OpMode <name> **********` when you select it.
 
 ## Check it works
 

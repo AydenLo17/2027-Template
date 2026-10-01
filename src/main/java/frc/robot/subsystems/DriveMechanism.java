@@ -18,9 +18,8 @@ import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 
 /**
- * Command-based wrapper around {@link CommandSwerveDrivetrain}, which can't be a {@code Mechanism}
- * itself (it already extends the Tuner-generated class). Owns the drivetrain and exposes the drive
- * commands.
+ * Command-based wrapper around {@link CommandSwerveDrivetrain}. Owns the drivetrain through its
+ * logged wrapper, so every read a command makes replays, and exposes the drive commands.
  */
 public class DriveMechanism implements Mechanism {
   // The logged wrapper, not the drivetrain itself: same methods, but every read comes from the log

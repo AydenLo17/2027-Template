@@ -111,6 +111,7 @@ Also present, logged by AdvantageKit itself (all verified in a real sim log):
 | `/RealOutputs/LoggedRobot/FullCycleMS` | Whole-loop time — `UserCodeMS` + `LogPeriodicMS`. Sim median ≈ 0.64 ms of the 5 ms budget |
 | `/RealOutputs/LoggedRobot/UserCodeMS` | `refreshAll` + the scheduler: our code. Sim median ≈ 0.41 ms. This is the one to watch |
 | `/RealOutputs/LoggedRobot/LogPeriodicMS` | AdvantageKit's own share. Sim median ≈ 0.22 ms |
+| `/RealOutputs/LoggedOpModeRobot/GCTimeMS`, `GCCounts` | Garbage-collection time and count per loop. Once an AdvantageKit release ships `LoggedOpModeRobot`, the three `LoggedRobot/*` timing keys above move under `LoggedOpModeRobot/` too |
 | `/RealMetadata/ProjectName` | Metadata recorded at startup |
 
 > **Want a new key in the log?** Call `Logger.recordOutput("MySubsystem/MyKey", value)` from the

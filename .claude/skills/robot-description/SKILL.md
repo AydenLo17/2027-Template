@@ -6,7 +6,7 @@ description: High-level map of this FRC robot template — the OpMode/Commands-v
 # Robot Description
 
 This is a Java FRC robot **template** on the **WPILib 2027 alpha** stack (`org.wpilib.*`
-packages, GradleRIO `2027.0.0-alpha-6`, Java **25**). It is the 2026→2027 migration target:
+packages, GradleRIO `2027.0.0-alpha-7`, Java **25**). It is the 2026→2027 migration target:
 **Commands v3 + the OpMode framework**, CTRE Phoenix 6 swerve, and **AdvantageKit** telemetry
 (`WPILOGWriter` + `NT4Publisher`, wired in [Robot.java](src/main/java/frc/robot/Robot.java)). No IO
 layer — devices are wrapped instead (see § Logging). `DataLogManager` is *not* used.
@@ -17,7 +17,7 @@ Entry point: [Main.java](src/main/java/frc/robot/Main.java) → [Robot.java](src
 Read [ONBOARDING.md](ONBOARDING.md) first if you haven't — it explains the single biggest
 surprise: **there is no `RobotContainer`.**
 
-> Heads-up: WPILib 2027 is **alpha**, pinned to `2027.0.0-alpha-6` on purpose. The OpMode /
+> Heads-up: WPILib 2027 is **alpha**, pinned to `2027.0.0-alpha-7` on purpose. The OpMode /
 > Commands-v3 APIs still move between alphas; don't bump the version casually, and treat this file
 > + the code comments as the reference since official docs are incomplete. See the comment block at
 > the top of [build.gradle](build.gradle).
@@ -30,8 +30,8 @@ fields) and runs the Commands-v3 scheduler in `robotPeriodic()`. That's it. Ther
 
 Each **mode** — a driving experience, an autonomous routine, a calibration task — is its **own
 class** in [opmodes/](src/main/java/frc/robot/opmodes/), annotated `@Teleop`, `@Autonomous`, or
-`@Utility`. The framework (`org.wpilib.framework.OpModeRobot`) scans `frc.robot` and
-subpackages at runtime, registers every annotated class with the driver station, and the DS lists
+`@Utility`. The robot base class (`LoggedOpModeRobot`, AdvantageKit's version of WPILib's
+`OpModeRobot`) scans `frc.robot` and subpackages at runtime, registers every annotated class with the driver station, and the DS lists
 them by name. Selecting one **constructs** it (that's when its button bindings / routine are built);
 switching away **tears it down** (its bindings are scoped to it and removed automatically).
 
@@ -51,7 +51,7 @@ no global bindings today — [Robot.java](src/main/java/frc/robot/Robot.java) ma
 "My OpMode doesn't show up on the DS" is a **runtime** discovery failure, not a compile error — the
 class must be `public`, non-`abstract`, annotated with a `name`, in `frc.robot.*`, with a public
 constructor taking `(Robot robot)` (or no args). Selecting a mode prints
-`********** Starting OpMode <name> **********` to the console.
+`********** Creating OpMode <name> **********` to the console; enabling prints `Starting OpMode`.
 
 ## OpModes — [src/main/java/frc/robot/opmodes/](src/main/java/frc/robot/opmodes/)
 
@@ -66,8 +66,10 @@ One OpMode of each kind ships, as a starting point to copy. Add a routine = add 
 
 ## Subsystems — [src/main/java/frc/robot/subsystems/](src/main/java/frc/robot/subsystems/)
 
-Subsystems extend Commands-v3 `Mechanism` (own the hardware, expose **commands**, hold an idle
-default command when nothing else commands them).
+Subsystems `implements` the Commands-v3 `Mechanism` **interface** (it was a class before alpha-7)
+— they own the hardware, expose **commands**, and hold an idle default command when nothing else
+commands them. A mechanism's name defaults to its class name; override `getName()` to change it
+(`DriveMechanism` returns `"Drivetrain"`).
 
 **Hold convention:** every mechanism command is a persistent `runRepeatedly` hold that **never
 finishes** — the names carry a `(hold)` suffix so this is visible in telemetry. Never put a hold
@@ -83,11 +85,12 @@ and the "which composition tool when" table live in `ONBOARDING.md` § "Holds ne
   extends the Tuner-generated `TunerSwerveDrivetrain` (CTRE Phoenix 6 `SwerveDrivetrain<TalonFX,
   TalonFX, CANcoder>`). Owns the swerve hardware + odometry. In simulation it runs a 4 ms `Notifier`
   calling `updateSimState(...)` (CTRE's swerve plant sim). `applyOperatorPerspective()` applies the
-  alliance perspective (blue 0°, red 180°). It is **not** a `Mechanism` (already a class).
+  alliance perspective (blue 0°, red 180°). It is **not** a `Mechanism`: commands go through
+  `DriveMechanism`, so every read comes from the logged wrapper.
 - [DriveMechanism.java](src/main/java/frc/robot/subsystems/DriveMechanism.java) — the Commands-v3
   `Mechanism` wrapper that *owns* a `CommandSwerveDrivetrain`. Exposes `applyRequest(Supplier<SwerveRequest>)`,
   `setControl(SwerveRequest)`, `addVisionMeasurement(...)`, `resetPose(Pose2d)` (an auto's starting
-  waypoint — PathPlanner's `AutoBuilder` needs it; prefer vision when tags are visible), and read getters `getPose()` /
+  waypoint, e.g. a Choreo trajectory's first pose; prefer vision when tags are visible), and read getters `getPose()` /
   `getFieldVelocity()` (both **blue-alliance-origin**, the Phoenix convention). `getPose()` is
   **our** `SwerveDrivePoseEstimator`, re-integrated from the logged samples, not CTRE's native
   answer — that is what makes a vision-trust change move the *replayed* robot and not just a graph.
@@ -106,7 +109,8 @@ and the "which composition tool when" table live in `ONBOARDING.md` § "Holds ne
   says why for each.
 
 The drivetrain uses CTRE's `SwerveRequest` types directly (`FieldCentric`, `ApplyFieldVelocity`,
-`ApplyRobotVelocity`, `Idle`). There is **no PathPlanner / Choreo / maple-sim** in this template.
+`ApplyRobotVelocity`, `Idle`). **ChoreoLib is installed but no trajectory follower is written
+yet.** No PathPlanner / maple-sim.
 
 ### Example mechanisms (copy-and-rename for real subsystems)
 
@@ -177,9 +181,9 @@ for a real robot. Key values:
 logging-only).
 [Robot.java](src/main/java/frc/robot/Robot.java) starts the `Logger` (`WPILOGWriter` +
 `NT4Publisher`). The tick is not manual: `Robot` extends
-[LoggedOpModeRobot](src/main/java/org/littletonrobotics/junction/LoggedOpModeRobot.java), our
-AdvantageKit-side equivalent of `OpModeRobot`, which owns the loop and the logging hooks. See the
-run-replay skill for why it exists.
+[LoggedOpModeRobot](src/main/java/org/littletonrobotics/junction/LoggedOpModeRobot.java),
+AdvantageKit's equivalent of `OpModeRobot`, which owns the loop and the logging hooks. It is a
+vendored copy from AdvantageKit `main` until a release ships it — see the run-replay skill.
 
 Every sensor is read through a wrapper in
 [frc/robot/hardware](src/main/java/frc/robot/hardware) and collected once per loop by
@@ -192,22 +196,24 @@ Full details (paths, key list, how to read both formats) are in the **`log-readi
 
 ## Simulation
 
-`./gradlew simulateJava` is the normal GUI sim. `./gradlew simulateJavaAgent` runs **headless and
+`./gradlew simulateJava` (an alias for alpha-7's `./gradlew run`) is the normal GUI sim. `./gradlew simulateJavaAgent` runs **headless and
 auto-enables** for agent / CI use, via [SimStartup.java](src/main/java/frc/robot/utils/SimStartup.java).
 Physics is CTRE's Phoenix 6 swerve plant sim (no maple-sim). Full details in the **`run-sim`** skill.
 
 ## Build / tooling
 
-- **GradleRIO `2027.0.0-alpha-6`**, deploy target **SystemCore** (`./gradlew deploy` →
+- **GradleRIO `2027.0.0-alpha-7`**, deploy target **SystemCore** (`./gradlew deploy` →
   `deploysystemcore`; the host is `/home/systemcore`, *not* a roboRIO). `team` comes from
   `.wpilib/wpilib_preferences.json`.
 - **Java 25** source/target. Gradle must run on a Java 25 JDK (e.g. the WPILib 2027 toolchain JDK);
   an older JVM fails with `invalid source release: 25`.
-- Vendordeps: [Phoenix6](vendordeps/Phoenix6-26.50.0-alpha-1.json) (`26.50.0-alpha-1`),
+- Vendordeps: [Phoenix6](vendordeps/Phoenix6-26.70.0-alpha-2.json) (`26.70.0-alpha-2`),
   [CommandsV3](vendordeps/CommandsV3.json) (`1.0.0`),
-  [LimelightLib](vendordeps/LimelightLib.json) (`2.0.0-beta2`, Java-only), and
-  [AdvantageKit](vendordeps/AdvantageKit.json) (`27.0.0-alpha-4`).
-  No PathPlanner/Choreo/maple-sim/PhotonVision.
+  [LimelightLib](vendordeps/LimelightLib.json) (`2.0.0-beta9-alpha7`, Java-only),
+  [AdvantageKit](vendordeps/AdvantageKit.json) (`27.0.0-alpha-6`, plus the `akit-autolog`
+  annotation processor declared in `build.gradle`), and
+  [ChoreoLib](vendordeps/ChoreoLib2027Alpha.json) (`2027.0.0-alpha-3`).
+  No PathPlanner/maple-sim/PhotonVision.
 - Spotless (Google Java Format) runs on every `JavaCompile` (`dependsOn 'spotlessApply'`). Build/format
   from the WPILib VS Code extension or a Java-25 Gradle invocation.
 
@@ -228,7 +234,7 @@ Physics is CTRE's Phoenix 6 swerve plant sim (no maple-sim). Full details in the
 | Bring-up measurements (ratio, offset, kG/kV) | [hardware/BringUp.java](src/main/java/frc/robot/hardware/BringUp.java) — always on, every run |
 | REAL / SIM / REPLAY mode | [utils/RunMode.java](src/main/java/frc/robot/utils/RunMode.java) |
 | Replay regression check | [ReplayCheck.java](src/test/java/frc/robot/ReplayCheck.java) (`./gradlew replayCheck`) |
-| AdvantageKit opmode base class (delete once upstream) | [org/littletonrobotics/junction/LoggedOpModeRobot.java](src/main/java/org/littletonrobotics/junction/LoggedOpModeRobot.java) |
+| AdvantageKit opmode base class (vendored from AdvantageKit `main`; delete once released) | [org/littletonrobotics/junction/LoggedOpModeRobot.java](src/main/java/org/littletonrobotics/junction/LoggedOpModeRobot.java) |
 | Headless sim auto-enable | [utils/SimStartup.java](src/main/java/frc/robot/utils/SimStartup.java) |
 | Vision → pose estimator (per-camera) | [vision/Vision.java](src/main/java/frc/robot/subsystems/vision/Vision.java) |
 | Limelight camera objects (hardware) | [Robot.java](src/main/java/frc/robot/Robot.java) (`limelightBR` / `limelightBL`, `LoggedLimelight` wrapping the LimelightLib vendordep) |

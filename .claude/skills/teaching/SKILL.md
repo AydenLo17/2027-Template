@@ -74,7 +74,7 @@ It walks through the same mechanisms this template has. Best pages to share:
 - **Logging**: http://frc5712.com/logging-options · /logging-implementation
 
 > ⚠️ **One caveat to tell students:** the workshop is still on **Commands v2** and uses
-> **PathPlanner**; this template is **Commands v3** with **no PathPlanner**. The *control ideas*
+> **PathPlanner**; this template is **Commands v3** with **no PathPlanner** (trajectories will come from Choreo). The *control ideas*
 > (PID, feedforward, Motion Magic, swerve, vision, logging) carry over perfectly. But the
 > command-framework pages (`/command-framework`, `/building-subsystems`, `/adding-commands`,
 > `/triggers`) show the **older** way to write commands — for how *this* template does commands,

@@ -75,7 +75,8 @@ Driver selects it on the DS ─► constructor runs      (build bindings / the r
    │
    ├─ robot ENABLED ───────────► start()  (once)  ─► periodic()  (every 5 ms - see PERIOD_SECONDS)
    │
-   └─ disabled OR another mode picked ─► end()  ─► close()   (object thrown away)
+   └─ disabled OR another mode picked ─► end()  ─► close()   (object thrown away;
+                                          end() only if it was started)
 
 Meanwhile, every loop no matter what: Robot.robotPeriodic() runs Scheduler.getDefault().run()
 ```
@@ -154,17 +155,23 @@ compile error** — the mode just silently doesn't appear. Check, in order:
 3. Is it in **`frc.robot`** or a subpackage (we use `frc.robot.opmodes`)?
 4. Does it have a **public constructor** taking `(Robot robot)` (or no arguments)?
 5. **Read the driver station console.** Selecting a mode prints
-   `********** Starting OpMode <name> **********`, so a missing one is easy to spot.
+   `********** Creating OpMode <name> **********` (and enabling prints `Starting OpMode`), so a
+   missing one is easy to spot.
 
 ## Hooks we deliberately left out (keep starter OpModes simple)
 
-The framework also offers `addPeriodic`, a custom `getPeriod`, `driverStationConnected`,
-`nonePeriodic`, `disabledPeriodic`, watchdog timing, etc. You don't need any of them to start
-— ignore them until you have a specific reason.
+The framework also offers a custom `getPeriod`, `driverStationConnected`, `nonePeriodic`,
+`disabledPeriodic`, watchdog timing, etc. You don't need any of them to start — ignore them until
+you have a specific reason.
+
+One hook is **off-limits**: an OpMode's own `addPeriodic` callbacks. AdvantageKit's
+`LoggedOpModeRobot` ignores them (with a console warning) because they would break replay. For
+something that must run every loop, use `Scheduler.getDefault().addPeriodic(...)` like `Arm` does.
 
 ## Heads-up: this is alpha software
 
 WPILib 2027 is in **alpha** and the OpMode API is still changing (for example, the
-`UserControls` annotation was removed upstream — **don't use it**; each OpMode builds its own
-controller). This project is pinned to `2027.0.0-alpha-6`. Official docs are still in
-progress, so **this file and the comments in the code are your reference.**
+`UserControls` annotation is gone in alpha-7 — each OpMode builds its own controller). This
+project is pinned to `2027.0.0-alpha-7`; the comment block at the top of `build.gradle` lists
+what the last bump changed. Official docs are still in progress, so **this file and the
+comments in the code are your reference.**

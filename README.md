@@ -3,11 +3,11 @@
 Hemlock 5712's robot-code template for the WPILib **2027 alpha** stack:
 
 - **Commands v3** (`org.wpilib.command3`) — mechanisms, coroutine command bodies, staged builders with compile-time `.named(...)` enforcement
-- **OpModes** (`org.wpilib.opmode`) — `Robot extends OpModeRobot`; each mode is its own `@Teleop`/`@Autonomous`/`@Utility` class. No `RobotContainer`, no `SendableChooser`
+- **OpModes** (`org.wpilib.opmode`) — `Robot extends LoggedOpModeRobot`; each mode is its own `@Teleop`/`@Autonomous`/`@Utility` class. No `RobotContainer`, no `SendableChooser`
 - **Java 25**, deploys to **SystemCore** (not roboRIO)
-- **GradleRIO** `2027.0.0-alpha-6`, **Phoenix 6** `26.50.0-alpha-1`
-- Logging via **AdvantageKit** (`27.0.0-alpha-4`, logging-only — no IO layers / replay)
-- Autonomous with CTRE `DriveToPose` / `LinearPath` (no PathPlanner)
+- **GradleRIO** `2027.0.0-alpha-7`, **Phoenix 6** `26.70.0-alpha-2`, **LimelightLib** `2.0.0-beta9-alpha7`
+- **AdvantageKit** `27.0.0-alpha-6` with log replay — every device goes through a logged wrapper, and CI checks that replay reproduces a recording
+- Autonomous with `DriveToPose` (CTRE `LinearPath`); **ChoreoLib** `2027.0.0-alpha-3` is installed for trajectory autos (no PathPlanner)
 
 > `2027-dev` is the default branch. The `main` branch is the older 2026-season template.
 
@@ -21,7 +21,7 @@ Hemlock 5712's robot-code template for the WPILib **2027 alpha** stack:
    ```
 
 3. Set your team number in `.wpilib/wpilib_preferences.json`.
-4. Build: `./gradlew build`
+4. Build: `./gradlew build`. Simulate: `./gradlew simulateJava` (in alpha-7 this is an alias for `./gradlew run`).
 
 ## Learn with it
 

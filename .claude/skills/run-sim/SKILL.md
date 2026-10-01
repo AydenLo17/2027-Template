@@ -16,7 +16,8 @@ two ways to launch it.
 ./gradlew simulateJava
 ```
 
-Opens the Swing sim GUI + a Driver Station window. A human picks an OpMode and clicks **Enable**.
+In alpha-7 the sim is the application plugin's `run` task; `simulateJava` is our alias for it, so
+`./gradlew run` does the same thing. Opens the sim GUI + a Driver Station window. A human picks an OpMode and clicks **Enable**.
 Use this when you want the GUI, Glass widgets, AdvantageScope live view, or a physical joystick.
 
 ## Headless agent sim (auto-enable) — `simulateJavaAgent`
@@ -84,8 +85,11 @@ In the console output you should see, in order:
 ```
 ********** Robot program startup complete **********
 [SimStartup] Headless start: enabled=true mode=AUTONOMOUS opmode="Drive 2 Meters"
+********** Creating OpMode Drive 2 Meters **********
 ********** Starting OpMode Drive 2 Meters **********
 ```
+
+`Creating` prints when the OpMode is selected, `Starting` when the robot enables.
 
 If `[SimStartup]` is missing, the task wasn't `simulateJavaAgent` and you didn't pass `-Pmode`. If
 you see `No <mode> OpMode named "..." found`, the name didn't match a registered OpMode (check the
