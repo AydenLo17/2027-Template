@@ -4,6 +4,7 @@
 
 package frc.robot.utils;
 
+import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.OpModeOption;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.simulation.DriverStationSim;
@@ -14,7 +15,8 @@ import org.wpilib.simulation.DriverStationSim;
  *
  * <p>{@code frc.sim.startMode} values: {@code auto} / {@code teleop} / {@code utility} for that
  * kind's default OpMode, {@code <mode>:<OpMode name>} to pick one by name, or empty/{@code
- * disabled} to stay disabled.
+ * disabled} to stay disabled. {@code frc.sim.alliance} ({@code red} / {@code blue}) picks the
+ * alliance; unset leaves the sim's default, which reads as blue.
  */
 public final class SimStartup {
   private SimStartup() {}
@@ -185,6 +187,14 @@ public final class SimStartup {
     // produces a log that is already enabled on its first entry, and replaying it never sees the
     // transition - so no command ever runs and the replay silently does nothing.
     DriverStationSim.setDsAttached(true);
+    String alliance = System.getProperty("frc.sim.alliance", "").trim().toLowerCase();
+    switch (alliance) {
+      case "red" -> DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+      case "blue" -> DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
+      case "" -> {}
+      default ->
+          System.err.println("[SimStartup] Unknown alliance '" + alliance + "' (use red|blue).");
+    }
     DriverStationSim.setRobotMode(mode);
     DriverStationSim.setOpMode(chosen.id);
     DriverStationSim.notifyNewData();
@@ -210,6 +220,7 @@ public final class SimStartup {
             + mode
             + " opmode=\""
             + chosen.name
-            + "\"");
+            + "\""
+            + (alliance.isEmpty() ? "" : " alliance=" + alliance));
   }
 }

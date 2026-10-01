@@ -108,6 +108,7 @@ test {
 //   ./gradlew simulateJavaAgent -Pmode=teleop      -> headless, auto-enables in TELEOP
 //   ./gradlew simulateJavaAgent -Pmode=auto:"Drive 2 Meters"  -> pick a specific @Autonomous OpMode
 //   ./gradlew simulateJava -Pheadless -Pmode=auto  -> same headless behavior on the base task
+//   ./gradlew simulateJavaAgent -Palliance=red     -> headless run on the red alliance (default blue)
 // In alpha-7 the sim is the application plugin's `run` task; simulateJava is an alias for it.
 // SimStartup.java reads the frc.sim.startMode system property wired below; see the run-sim skill.
 def runningAgentSim = gradle.startParameter.taskNames.any { it.endsWith('simulateJavaAgent') }
@@ -148,6 +149,7 @@ wpi.java.configureTestTasks(test)
 def simStartMode = (project.findProperty('mode') ?: (runningAgentSim ? 'auto' : '')).toString()
 tasks.named('run', JavaExec) {
     systemProperty 'frc.sim.startMode', simStartMode
+    systemProperty 'frc.sim.alliance', (project.findProperty('alliance') ?: '').toString()
     // With real devices on the bus, SimStartup prints instructions instead of enabling itself.
     systemProperty 'frc.sim.requireDriverStation', hardwareAttached.toString()
     if (project.hasProperty('stopAfter')) {
