@@ -184,8 +184,10 @@ public class ScoreAndLeaveOpMode extends PeriodicOpMode {
 - Author field poses **blue-origin**; [DriveToPose](src/main/java/frc/robot/commands/DriveToPose.java)
   flips them for red. See the `game-info` skill.
 - For a path, draw it in Choreo and copy
-  [ChoreoExampleOpMode](src/main/java/frc/robot/opmodes/ChoreoExampleOpMode.java): load it by its
-  generated `ChoreoTraj` name and `await` `FollowTrajectory.follow(...)` in a coroutine.
+  [TwoPieceOpMode](src/main/java/frc/robot/opmodes/TwoPieceOpMode.java): load paths by their
+  generated `ChoreoTraj` name, `await` `FollowTrajectory.follow(...)`, `fork` mechanism holds, and
+  time actions off event markers with `FollowTrajectory.eventTime(...)`. After a `fork` of a hold,
+  `yield()` once before waiting on `atPosition()` - see step 4's first-loop trap.
 
 **It doesn't appear on the driver station?** Public, non-abstract, annotated with a `name`, in
 `frc.robot` or a subpackage, with a `(Robot robot)` or no-arg public constructor. Discovery is at

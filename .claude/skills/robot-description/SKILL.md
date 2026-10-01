@@ -61,6 +61,7 @@ constructor taking `(Robot robot)` (or no args). Selecting a mode prints
 | [StateMachineTeleop.java](src/main/java/frc/robot/opmodes/StateMachineTeleop.java) | `@Teleop("State Machine (no driving)")` | The superstructure as a Commands-v3 `StateMachine`: named states (stowed/pickup/prep/scoring), `when(...)` / `whenComplete()` transitions, enter/exit hooks. No drive controls — a superstructure showcase. |
 | [DriveDistanceOpMode.java](src/main/java/frc/robot/opmodes/DriveDistanceOpMode.java) | `@Autonomous("Drive 2 Meters")` | The simplest auto and the first closed loop: one [DriveDistance](src/main/java/frc/robot/commands/DriveDistance.java) with a `.withTimeout(...)` seatbelt. No field frame, no alliance, no profile. |
 | [ChoreoExampleOpMode.java](src/main/java/frc/robot/opmodes/ChoreoExampleOpMode.java) | `@Autonomous("Choreo Example")` | Follows the Choreo path `Example`, written as a coroutine: `await` the pose reset, then `await` the path. The shape to copy for real autos. |
+| [TwoPieceOpMode.java](src/main/java/frc/robot/opmodes/TwoPieceOpMode.java) | `@Autonomous("Two Piece")` | Score the preload, follow `ScoreToPickup` (arm drops to intake at its `intake` event marker), follow `PickupToScore`, score again. One coroutine: `await` for steps that finish, `fork` for holds; forking a hold on the arm + flywheel replaces the previous one. Runs on both alliances in CI. |
 | [UtilityOpMode.java](src/main/java/frc/robot/opmodes/UtilityOpMode.java) | `@Utility("Stow")` | Safe off-field pose (arm vertical, flywheel stopped). `@Utility` is the renamed 2027 "Test" mode. |
 
 One OpMode of each kind ships, as a starting point to copy. Add a routine = add another annotated class. `start()` schedules the command, `end()` cancels it.
@@ -126,7 +127,8 @@ maple-sim.
   "Include ChoreoLib-specific Helpers" **off**: those use ChoreoLib's `AutoFactory`, which is
   Commands v2.
 - [FollowTrajectory](src/main/java/frc/robot/commands/FollowTrajectory.java) is our v3 follower:
-  `load(name)`, `resetToStart(drivetrain, path)`, `follow(drivetrain, path)`. Feedforward is the
+  `load(name)`, `resetToStart(drivetrain, path)`, `follow(drivetrain, path)`, and
+  `eventTime(path, marker)` for a Choreo event marker's time (fork a command, `wait` that long). Feedforward is the
   path's velocity plus Choreo's per-wheel forces (`ApplyFieldVelocity` wheel force
   feedforwards), with x/y/heading PID on top. It finishes when the path's time runs out, so it
   can be `await`ed. Draw paths blue-origin; red is flipped through `AllianceFlip`.

@@ -33,16 +33,16 @@ jobs:
       - name: Check replay reproduces the recording
         run: ./gradlew replayCheck
 
-      # The Choreo auto on both alliances: red is the only run that exercises the path flip.
-      # replayCheck replays the newest log, so each check follows its own recording.
-      - name: Choreo auto, blue
+      # The two-piece Choreo auto on both alliances: red is the only run that exercises the path
+      # flip. replayCheck replays the newest log, so each check follows its own recording.
+      - name: Two Piece auto, blue
         run: |
-          ./gradlew simulateJavaAgent -Pmode=auto:"Choreo Example" -Palliance=blue -PstopAfter=10
+          ./gradlew simulateJavaAgent -Pmode=auto:"Two Piece" -Palliance=blue -PstopAfter=14
           ./gradlew replayCheck
 
-      - name: Choreo auto, red
+      - name: Two Piece auto, red
         run: |
-          ./gradlew simulateJavaAgent -Pmode=auto:"Choreo Example" -Palliance=red -PstopAfter=10
+          ./gradlew simulateJavaAgent -Pmode=auto:"Two Piece" -Palliance=red -PstopAfter=14
           ./gradlew replayCheck
 
       - name: Upload logs

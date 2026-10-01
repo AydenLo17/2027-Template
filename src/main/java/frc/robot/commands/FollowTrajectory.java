@@ -110,6 +110,20 @@ public final class FollowTrajectory {
   }
 
   /**
+   * Seconds into the path of its first Choreo event marker called {@code name}. A missing marker is
+   * reported on the driver station and reads as 0, so the routine still runs.
+   */
+  public static double eventTime(Trajectory<SwerveSample> trajectory, String name) {
+    var events = trajectory.getEvents(name);
+    if (events.isEmpty()) {
+      DriverStationErrors.reportError(
+          "Choreo path \"" + trajectory.name() + "\" has no \"" + name + "\" event marker", false);
+      return 0.0;
+    }
+    return events.stream().mapToDouble(e -> e.timestamp).min().getAsDouble();
+  }
+
+  /**
    * Snaps the pose estimate to the trajectory's first pose, flipped for our alliance. Use it at the
    * start of an auto, before the first {@link #follow}. Vision is the better reset when tags are
    * visible.
