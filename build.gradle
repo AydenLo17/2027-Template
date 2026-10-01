@@ -1,20 +1,18 @@
-// WPILib 2027 is in ALPHA - pinned to alpha-6 on purpose. The OpMode/Commands-v3 APIs are still
-// moving; do NOT bump this casually. Known-volatile APIs to re-check when updating:
-//   - org.wpilib.opmode "Test" mode was renamed to @Utility (done, in use here)
-//   - UserControls / @UserControlsInstance exist in alpha-6 but were deleted on main by #8973
-//     (2026-06-11). Do not adopt it. BLOCKS THE BUMP: our vendored OpModeRobot.java uses it 9 times
-//   - Alert moved org.wpilib.driverstation -> org.wpilib.util on main; OpModeRobot.java imports it
-//   - OpMode(Robot) constructor injection is UNCHANGED on main - our OpMode shape is safe to keep
-//   - the command-based authoring shape (CommandOpMode/CommandRobot) is still an open proposal
-//   - allwpilib#9271: RobotState.isTeleop/isAutonomous/getRobotMode return UNKNOWN/false until
-//     startCompetition() - never check robot mode in a constructor. Also adds teleop/auto/utility
-//     binding scopes, which OpMode scope wins over, so our bindings are unaffected.
-// Run tools/upstream_drift.sh before bumping: it diffs src/main/java/org/wpilib/** vs upstream.
-// See ONBOARDING.md for the OpMode wiring model.
+// WPILib 2027 is in ALPHA - pinned to alpha-7 on purpose. The OpMode/Commands-v3 APIs are still
+// moving; do NOT bump this casually. Things that changed in the alpha-6 -> alpha-7 bump, as a guide
+// for what to re-check next time:
+//   - Mechanism became an interface (implements, not extends); kZero constants became ZERO
+//   - UserControls / @UserControlsInstance were deleted; SmartDashboard.updateValues() is gone
+//     (OpModeRobot calls TunableRegistry.update() instead)
+//   - RobotController.getMonotonicTime() and the Notifier are in NANOseconds, not microseconds
+//   - AprilTagFieldLayout moved to org.wpilib.fields.Field
+//   - Simulation runs through the application plugin's `run` task; simulateJava below is an alias
+// LoggedOpModeRobot.java is AdvantageKit main's copy plus two TEMPORARY shims; delete it once an
+// AdvantageKit release ships LoggedOpModeRobot. See ONBOARDING.md for the OpMode wiring model.
 plugins {
     id "java"
-    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-6"
-    id "com.gradleup.shadow" version "9.3.0"
+    id "application"
+    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-7"
     id "com.diffplug.spotless" version "7.0.2"
 }
 
@@ -45,6 +43,8 @@ deploy {
                 // getTargetTypeClass is a shortcut to get the class type using a string
 
                 wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
+                    // Set to true to use debug including JNI, which will drastically impact performance.
+                    debugJni = false
                 }
 
                 // Static files artifact
@@ -61,9 +61,8 @@ deploy {
 
 def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
 
-// Set to true to use debug for all targets including JNI, which will drastically impact
-// performance.
-wpi.java.debugJni = false
+// Set to true to use debug for simulation including JNI
+wpi.java.runSimWithDebugJni = false
 
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
 // Also defines JUnit 5.
@@ -71,7 +70,7 @@ dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     // Generates the *AutoLogged classes for @AutoLog. The AdvantageKit vendordep does not pull
     // this in, so it has to be declared by hand; keep the version matching AdvantageKit.json.
-    annotationProcessor 'org.littletonrobotics.akit:akit-autolog:27.0.0-alpha-4'
+    annotationProcessor 'org.littletonrobotics.akit:akit-autolog:27.0.0-alpha-6'
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
 
@@ -108,6 +107,7 @@ test {
 //   ./gradlew simulateJavaAgent -Pmode=teleop      -> headless, auto-enables in TELEOP
 //   ./gradlew simulateJavaAgent -Pmode=auto:"Drive 2 Meters"  -> pick a specific @Autonomous OpMode
 //   ./gradlew simulateJava -Pheadless -Pmode=auto  -> same headless behavior on the base task
+// In alpha-7 the sim is the application plugin's `run` task; simulateJava is an alias for it.
 // SimStartup.java reads the frc.sim.startMode system property wired below; see the run-sim skill.
 def runningAgentSim = gradle.startParameter.taskNames.any { it.endsWith('simulateJavaAgent') }
 // Replay: ./gradlew replayJava -Preplay=logs/akit_<stamp>.wpilog  (see the run-replay skill)
@@ -136,10 +136,16 @@ if (!headless || hardwareAttached) {
     wpi.sim.addDriverstation()
 }
 
+application.mainClass = ROBOT_MAIN_CLASS
+
+deployArtifact.configureApplication(application)
+wpi.java.configureApplication(application)
+wpi.java.configureTestTasks(test)
+
 // The start mode SimStartup reads. Empty => stay disabled (the default for a plain simulateJava).
 // simulateJavaAgent defaults to "auto"; -Pmode=... overrides for either task.
 def simStartMode = (project.findProperty('mode') ?: (runningAgentSim ? 'auto' : '')).toString()
-tasks.withType(org.wpilib.gradlerio.simulation.JavaSimulationTask).configureEach {
+tasks.named('run', JavaExec) {
     systemProperty 'frc.sim.startMode', simStartMode
     // With real devices on the bus, SimStartup prints instructions instead of enabling itself.
     systemProperty 'frc.sim.requireDriverStation', hardwareAttached.toString()
@@ -147,21 +153,24 @@ tasks.withType(org.wpilib.gradlerio.simulation.JavaSimulationTask).configureEach
         systemProperty 'frc.sim.stopAfterSeconds', project.property('stopAfter').toString()
     }
     if (replayLog) {
+        // `run` already puts the compiled classes (not a jar) first on the classpath.
         systemProperty 'frc.replay', file(replayLog).absolutePath
-        // Put our classes ahead of the fat jar so src/main/java/org/wpilib/** overrides the stock
-        // wpilibj classes. mainClass must be set too: GradleRIO normally relies on the jar
-        // manifest, and that stops working once the jar is no longer first on the classpath.
-        classpath = files(sourceSets.main.output) + classpath
-        mainClass = ROBOT_MAIN_CLASS
     }
     // GradleRIO deploys SystemCore with ZGC. Match it, or sim tails measure G1 and mispredict the
     // robot: 3.8 ms worst-case loop vs 1.8 ms at 250 Hz.
     jvmArgs '-XX:+UseZGC'
     // -Pjfr on any sim/replay run: record a Java Flight Recorder profile to build/replay.jfr
     if (project.hasProperty('jfr')) {
-        jvmArgs "-XX:StartFlightRecording=settings=profile,filename=${buildDir}/replay.jfr,dumponexit=true",
+        jvmArgs "-XX:StartFlightRecording=settings=profile,filename=${layout.buildDirectory.get().asFile}/replay.jfr,dumponexit=true",
                 '-XX:FlightRecorderOptions=stackdepth=128'
     }
+}
+
+// The pre-alpha-7 name for the GUI sim, kept so docs, skills and muscle memory still work.
+tasks.register('simulateJava') {
+    group = 'GradleRIO'
+    description = 'Run the robot in simulation (alias for `run`).'
+    dependsOn 'run'
 }
 
 // Convenience alias: simulateJavaAgent == simulateJava with the headless wiring above (which keys
@@ -169,37 +178,26 @@ tasks.withType(org.wpilib.gradlerio.simulation.JavaSimulationTask).configureEach
 tasks.register('simulateJavaAgent') {
     group = 'GradleRIO'
     description = 'Run headless simulation and auto-enable the robot (see the run-sim skill).'
-    dependsOn 'simulateJava'
+    dependsOn 'run'
 }
 
 // Replay a recorded log through the current code. Writes <log>_replay.wpilog next to the input.
 tasks.register('replayJava') {
     group = 'GradleRIO'
-    description = 'Replay a .wpilog through this code: ./gradlew replayJava -Preplay=<log>'
+    description = 'Replay a .wpilog through this code: ./gradlew replayJava -Preplay=<path>'
     doFirst {
         if (!replayLog) {
             throw new GradleException('replayJava needs -Preplay=<path to .wpilog>')
         }
     }
-    dependsOn 'simulateJava'
+    dependsOn 'run'
 }
 
-// Setting up my Jar File. In this case, adding all libraries into the main jar ('fat/shaded jar')
-// in order to make them all available at runtime and merging service files to make JSON work.
-// Also adding the manifest so WPILib knows where to look for our Robot Class.
-shadowJar {
-    mergeServiceFiles()
+jar {
     from('src') { into 'backup/src' }
     from('vendordeps') { into 'backup/vendordeps' }
     from('build.gradle') { into 'backup' }
-    manifest org.wpilib.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
-
-// Configure jar and deploy tasks
-deployArtifact.jarTask = shadowJar
-wpi.java.configureExecutableTasks(shadowJar)
-wpi.java.configureTestTasks(test)
 
 // Configure string concat to always inline compile
 tasks.withType(JavaCompile) {

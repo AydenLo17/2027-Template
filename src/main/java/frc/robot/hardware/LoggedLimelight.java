@@ -4,13 +4,13 @@
 
 package frc.robot.hardware;
 
+import com.limelightvision.FiducialTarget;
+import com.limelightvision.IMUMode;
 import com.limelightvision.Limelight;
-import com.limelightvision.Limelight.FiducialTarget;
-import com.limelightvision.Limelight.IMUMode;
-import com.limelightvision.Limelight.LimelightResults;
-import com.limelightvision.Limelight.PoseEstimate;
-import com.limelightvision.Limelight.PoseEstimateConfig;
-import com.limelightvision.Limelight.PoseEstimateType;
+import com.limelightvision.LimelightResults;
+import com.limelightvision.PoseEstimate;
+import com.limelightvision.PoseEstimateConfig;
+import com.limelightvision.PoseEstimateType;
 import frc.robot.Robot;
 import frc.robot.utils.RunMode;
 import java.util.ArrayList;
@@ -325,7 +325,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
   /** Tells the camera which tag to favour when several are in view. -1 clears it. */
   public void setPriorityTagID(int id) {
     if (!RunMode.isReplay()) {
-      camera.setPriorityTagID(id);
+      camera.setPriorityTagIDOverride(id);
     }
   }
 
@@ -428,7 +428,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
 
   private void storeFrame(int i, LimelightResults frame) {
     inputs.frameIndices[i] = frame.frameIndex;
-    inputs.frameTimestampsSeconds[i] = frame.timestamp;
+    inputs.frameTimestampsSeconds[i] = frame.timestampMillis / 1000.0; // camera clock, since boot
     inputs.txDegrees[i] = frame.txDegrees;
     inputs.tyDegrees[i] = frame.tyDegrees;
     inputs.txDegreesNoCrosshair[i] = frame.txDegreesNoCrosshair;
@@ -436,15 +436,15 @@ public class LoggedLimelight implements LoggedHardware.Device {
     inputs.targetAreaPercent[i] = frame.targetAreaPercent;
     inputs.targetDistanceMeters[i] = frame.targetDistanceMeters;
     inputs.pipelineIndices[i] = (int) frame.pipelineIndex;
-    inputs.captureLatencyMs[i] = frame.captureLatencyMs;
-    inputs.targetingLatencyMs[i] = frame.targetingLatencyMs;
+    inputs.captureLatencyMs[i] = frame.captureLatencyMillis;
+    inputs.targetingLatencyMs[i] = frame.targetingLatencyMillis;
     if (frame.imu != null) {
-      inputs.imuYawDegrees[i] = frame.imu.yaw;
-      inputs.imuRobotYawDegrees[i] = frame.imu.robotYaw;
-      inputs.imuYawOffsetDegrees[i] = frame.imu.yawOffset;
-      inputs.imuPitchDegrees[i] = frame.imu.pitch;
-      inputs.imuRollDegrees[i] = frame.imu.roll;
-      inputs.imuGyroZDegreesPerSecond[i] = frame.imu.gyroZ;
+      inputs.imuYawDegrees[i] = frame.imu.yawDegrees;
+      inputs.imuRobotYawDegrees[i] = frame.imu.robotYawDegrees;
+      inputs.imuYawOffsetDegrees[i] = frame.imu.yawOffsetDegrees;
+      inputs.imuPitchDegrees[i] = frame.imu.pitchDegrees;
+      inputs.imuRollDegrees[i] = frame.imu.rollDegrees;
+      inputs.imuGyroZDegreesPerSecond[i] = frame.imu.gyroZDegreesPerSecond;
       inputs.imuAccelXG[i] = frame.imu.accelX;
       inputs.imuAccelYG[i] = frame.imu.accelY;
       inputs.imuAccelZG[i] = frame.imu.accelZ;
@@ -454,7 +454,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
   private void storeEstimate(int i, PoseEstimate estimate) {
     inputs.poses[i] = estimate.pose == null ? new Pose2d() : estimate.pose;
     inputs.timestampsSeconds[i] = estimate.timestampSeconds;
-    inputs.latencyMs[i] = estimate.latencyMs;
+    inputs.latencyMs[i] = estimate.latencyMillis;
     inputs.tagCounts[i] = estimate.fieldedTagCount;
     inputs.reportedTagCounts[i] = estimate.reportedTagCount;
     inputs.tagSpanMeters[i] = estimate.tagSpanMeters;
@@ -466,7 +466,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
       inputs.stdDevTheta[i] = estimate.stdDevs.get(2);
     }
     inputs.rejectionFlags[i] = estimate.rejectionFlags;
-    inputs.megaTag2[i] = estimate.isMegaTag2();
+    inputs.megaTag2[i] = estimate.isMT2();
   }
 
   private void storeTag(int i, long frameIndex, FiducialTarget target) {
@@ -485,7 +485,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
     inputs.targetPoseCameraSpace[i] = target.getTargetPose_CameraSpace();
     inputs.cameraPoseTargetSpace[i] = target.getCameraPose_TargetSpace();
     inputs.robotPoseFieldSpace[i] = target.getRobotPose_FieldSpace();
-    inputs.robotPoseFieldSpaceMegaTag2[i] = target.getRobotPose_FieldSpace_MegaTag2();
+    inputs.robotPoseFieldSpaceMegaTag2[i] = target.getRobotPose_FieldSpace_MT2();
   }
 
   private void allocate(int frames, int estimateCount, int tagCount) {
@@ -544,7 +544,7 @@ public class LoggedLimelight implements LoggedHardware.Device {
   /** Struct logging cannot serialise a null pose, so unseen slots hold the origin. */
   private static Pose3d[] filled(int n) {
     var poses = new Pose3d[n];
-    java.util.Arrays.fill(poses, Pose3d.kZero);
+    java.util.Arrays.fill(poses, Pose3d.ZERO);
     return poses;
   }
 }

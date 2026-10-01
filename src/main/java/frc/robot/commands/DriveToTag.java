@@ -131,7 +131,7 @@ public class DriveToTag extends ClassicCommand {
     return camera
         .tag(targetTagId)
         .map(LoggedLimelight.Tag::robotPoseTargetSpace)
-        .filter(pose -> !pose.equals(Pose3d.kZero))
+        .filter(pose -> !pose.equals(Pose3d.ZERO))
         .orElse(null);
   }
 }

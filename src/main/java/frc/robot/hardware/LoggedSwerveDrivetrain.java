@@ -333,7 +333,7 @@ public class LoggedSwerveDrivetrain implements LoggedHardware.Device {
    * Makes the robot's current heading the driver's "forward". Same warning as {@link #resetPose}.
    */
   public void seedFieldCentric() {
-    seedFieldCentric(Rotation2d.kZero);
+    seedFieldCentric(Rotation2d.ZERO);
   }
 
   /** {@link #seedFieldCentric} with an offset: the robot ends up {@code rotation} off forward. */
@@ -347,7 +347,7 @@ public class LoggedSwerveDrivetrain implements LoggedHardware.Device {
       drivetrain.tareEverything();
     }
     // The wheel positions jump next loop, so rebuild rather than integrate the jump as motion.
-    pendingResync = Pose2d.kZero;
+    pendingResync = Pose2d.ZERO;
   }
 
   /** Brake or coast on every drive motor. */
@@ -363,9 +363,9 @@ public class LoggedSwerveDrivetrain implements LoggedHardware.Device {
   }
 
   /** Rotates the driver's "forward" for the alliance. Does not move the pose, which stays blue. */
-  public void setOperatorPerspectiveForward(Rotation2d fieldDirection) {
+  public void setOperatorForwardDirection(Rotation2d fieldDirection) {
     if (!RunMode.isReplay()) {
-      drivetrain.setOperatorPerspectiveForward(fieldDirection);
+      drivetrain.setOperatorForwardDirection(fieldDirection);
     }
   }
 

@@ -48,7 +48,7 @@ public class DriveDistance extends ClassicCommand {
       new SwerveRequest.ApplyRobotVelocity().withDriveRequestType(DriveRequestType.Velocity);
 
   // Where we were when the command started - the distance is measured from here.
-  private Pose2d startPose = Pose2d.kZero;
+  private Pose2d startPose = Pose2d.ZERO;
 
   /**
    * @param drivetrain the swerve drive to command

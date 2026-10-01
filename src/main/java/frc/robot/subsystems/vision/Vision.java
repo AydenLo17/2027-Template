@@ -4,7 +4,7 @@
 
 package frc.robot.subsystems.vision;
 
-import com.limelightvision.Limelight.PoseEstimateConfig;
+import com.limelightvision.PoseEstimateConfig;
 import frc.robot.hardware.LoggedLimelight;
 import frc.robot.hardware.LoggedLimelight.Estimate;
 import frc.robot.subsystems.DriveMechanism;

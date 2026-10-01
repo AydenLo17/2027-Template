@@ -7,13 +7,13 @@ package frc.robot.utils;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisAccelerations;
 import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.vision.apriltag.AprilTagFieldLayout;
-import org.wpilib.vision.apriltag.AprilTagFields;
 
 /**
  * Turns a blue-alliance field position into the matching red one, so autos only get written once.
@@ -27,14 +27,14 @@ import org.wpilib.vision.apriltag.AprilTagFields;
 public final class AllianceFlip {
   private AllianceFlip() {}
 
-  // Field size comes from the AprilTag layout, so it's never a hardcoded season number.
-  // TODO: swap to the 2027 field once WPILib ships it - kDefaultField is still 2026.
+  // Field size comes from WPILib's field data, so it's never a hardcoded season number.
+  // TODO: swap to the 2027 field once WPILib ships it - DEFAULT_FIELD is still 2026.
   // If loading fails we keep going without flipping: wrong side beats a dead robot.
-  private static final AprilTagFieldLayout FIELD = loadFieldOrNull();
+  private static final Field FIELD = loadFieldOrNull();
 
-  private static AprilTagFieldLayout loadFieldOrNull() {
+  private static Field loadFieldOrNull() {
     try {
-      return AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
+      return Field.loadField(Fields.DEFAULT_FIELD);
     } catch (RuntimeException e) {
       DriverStationErrors.reportError(
           "AllianceFlip: no field layout (" + e + ") - red autos will NOT flip", false);

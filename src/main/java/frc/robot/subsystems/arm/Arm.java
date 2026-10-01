@@ -29,7 +29,7 @@ import org.wpilib.system.RobotController;
  * Arm - an example subsystem on a TalonFX + CANcoder. Owns the hardware, keeps setters private,
  * exposes commands - that's how the scheduler stops two things from fighting over the motor.
  */
-public class Arm extends Mechanism {
+public class Arm implements Mechanism {
   // 50 motor turns = 1 arm turn. Confirm on hardware - see the device-bringup skill.
   private static final double GEAR_RATIO = 50.0;
 

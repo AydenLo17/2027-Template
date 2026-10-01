@@ -33,7 +33,9 @@ public final class ReplayCheck {
 
   // AdvantageKit's own timing telemetry measures elapsed wall-clock, which is meant to differ -
   // replay runs far faster than the robot did.
-  private static final String[] IGNORED = {"Logger/", "LoggedRobot/", "Console"};
+  private static final String[] IGNORED = {
+    "Logger/", "LoggedRobot/", "LoggedOpModeRobot/", "Console"
+  };
 
   // Replayed doubles can land a bit or two off after a round trip through the log; a Rotation2d
   // goes radians -> cos/sin -> atan2 -> radians and comes back ~1e-18 different.

@@ -5,9 +5,10 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 //
-// Portions copyright (c) FIRST and other WPILib contributors, from
-// org.wpilib.framework.OpModeRobot (WPILib BSD license). The opmode registration and lifecycle
-// code below is a copy of that class; the loop and the callback scheduling are new.
+// Copied from AdvantageKit main (Mechanical-Advantage/AdvantageKit@4ac76fd, "Add LoggedOpModeRobot
+// (#283)"), which is newer than the 27.0.0-alpha-6 release we depend on. The only local changes are
+// the two "TEMPORARY" shims below, which make up for Logger changes from the same PR that are not
+// released yet. Delete this file once an AdvantageKit release ships LoggedOpModeRobot.
 
 package org.littletonrobotics.junction;
 
@@ -23,20 +24,18 @@ import java.lang.reflect.Modifier;
 import java.net.JarURLConnection;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import org.wpilib.driverstation.Alert;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.driverstation.UserControls;
-import org.wpilib.driverstation.UserControlsInstance;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.ControlWord;
@@ -44,48 +43,37 @@ import org.wpilib.hardware.hal.DriverStationJNI;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.NotifierJNI;
 import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.internal.PeriodicPriorityQueue;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.opmode.Autonomous;
 import org.wpilib.opmode.OpMode;
-import org.wpilib.opmode.PeriodicOpMode;
 import org.wpilib.opmode.Teleop;
 import org.wpilib.opmode.Utility;
-import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Watchdog;
+import org.wpilib.tunable.TunableRegistry;
 import org.wpilib.util.Color;
 import org.wpilib.util.ConstructorMatch;
+import org.wpilib.util.UsageReporting;
 import org.wpilib.util.WPIUtilJNI;
 
 /**
- * LoggedOpModeRobot implements the opmode-based robot program framework.
+ * LoggedOpModeRobot is the robot base class for a robot with separate OpMode classes. It is the
+ * equivalent of WPILib's OpModeRobot and should be subclassed by the Robot class in the user
+ * program.
  *
- * <p>The LoggedOpModeRobot class is intended to be subclassed by a user creating a robot program,
- * and will call all required AdvantageKit periodic methods.
+ * <p>As with all AdvantageKit robot base classes, custom periodic callbacks are not supported. See
+ * the documentation for more details and recommended alternatives.
  *
  * <p>Classes annotated with {@link Autonomous}, {@link Teleop}, and {@link Utility} in the same
  * package or subpackages as the user's subclass are automatically registered as autonomous, teleop,
- * and utility opmodes respectively.
+ * and utility OpModes respectively.
  *
- * <p>Opmodes are constructed when selected on the driver station. While selected and disabled,
- * {@link PeriodicOpMode#disabledPeriodic()} is called. When enabled, {@link PeriodicOpMode#start()}
- * is called once and {@link PeriodicOpMode#periodic()} runs at the rate from {@link #getPeriod()}.
- * On disable or mode switch while enabled, {@link PeriodicOpMode#end()} is called asynchronously
- * and the opmode is then closed and discarded. When no opmode is selected, {@link #nonePeriodic()}
- * is called. {@link #driverStationConnected()} is called once when the DS first connects.
- *
- * <p>This is the AdvantageKit equivalent of WPILib's {@code OpModeRobot}, in the same way {@link
- * LoggedRobot} is the equivalent of {@code TimedRobot}. It is a separate class rather than a
- * subclass because {@code OpModeRobot.startCompetition()} is final and its loop is driven by {@code
- * PeriodicPriorityQueue}, so there is no way to wrap the logging hooks around a cycle or to
- * free-run the loop during replay.
- *
- * <p>Every callback - {@link #addPeriodic(Runnable, double)} and an opmode's own - runs inline on
- * this loop rather than from a priority queue, so one log cycle is always one whole robot cycle and
- * replay is deterministic. A period that is not a multiple of the loop period is rounded to one.
- * The driver station is refreshed at the end of a cycle, for the next one; see the comment in
- * {@link #startCompetition()}.
+ * <p>OpModes are constructed when selected on the driver station. While selected and disabled,
+ * {@link OpMode#disabledPeriodic()} is called. When enabled, {@link OpMode#start()} is called once
+ * and {@link OpMode#periodic()} runs at the rate from {@link #getPeriod()}. On disable or mode
+ * switch while enabled, {@link OpMode#end()} is called and the OpModes is then closed and
+ * discarded. When no OpModes is selected, {@link #nonePeriodic()} is called. {@link
+ * #driverStationConnected()} is called once when the DS first connects.
  */
 public abstract class LoggedOpModeRobot extends RobotBase {
   private final ControlWord word = new ControlWord();
@@ -94,20 +82,10 @@ public abstract class LoggedOpModeRobot extends RobotBase {
 
   private final Map<Long, OpModeFactory> opModes = new HashMap<>();
 
-  /** A user callback and how many loop cycles apart it runs. */
-  private record PeriodicCallback(Runnable func, long everyNCycles) {}
-
-  private final List<PeriodicCallback> userCallbacks = new ArrayList<>();
-  private final List<PeriodicCallback> opModeCallbacks = new ArrayList<>();
-  private long cycleCount;
-  private long loopStartTimeUs;
-
+  // Callback system fields
   private final int notifier = NotifierJNI.createNotifier();
-  private final double periodSecs;
-  private final long periodUs;
-  private long nextCycleUs = 0;
-  private final GcStatsCollector gcStatsCollector = new GcStatsCollector();
-
+  private final long periodNs;
+  private long nextCycleNs = 0;
   private boolean useTiming = true;
 
   // OpMode lifecycle state
@@ -115,33 +93,13 @@ public abstract class LoggedOpModeRobot extends RobotBase {
   private boolean calledDriverStationConnected = false;
   private boolean lastEnabledState = false;
   private OpMode currentOpMode;
-  private boolean opModeStarted;
+  private String currentOpModeName;
+  private boolean opModeRunning;
   private final Watchdog watchdog;
-  private final Alert loopOverrunAlert;
 
   private static void reportAddOpModeError(Class<?> cls, String message) {
     DriverStationErrors.reportError(
         "Error adding OpMode " + cls.getSimpleName() + ": " + message, false);
-  }
-
-  private final Optional<Class<? extends UserControls>> userControlsBaseClass;
-
-  // Inert outside org.wpilib.framework: WPILib calls the setter below through OpModeRobot, so
-  // nothing can set this. Goes away with UserControls itself in WPILib 2027 alpha 7.
-  private UserControls userControlsInstance;
-
-  void setUserControlsInstance(UserControls userControlsInstance) {
-    if (userControlsBaseClass.isEmpty()) {
-      throw new IllegalStateException("No UserControls class specified");
-    }
-
-    if (!userControlsBaseClass.get().isAssignableFrom(userControlsInstance.getClass())) {
-      throw new IllegalArgumentException(
-          userControlsInstance.getClass().getSimpleName()
-              + " is not assignable to "
-              + userControlsBaseClass.get().getSimpleName());
-    }
-    this.userControlsInstance = userControlsInstance;
   }
 
   /**
@@ -153,26 +111,10 @@ public abstract class LoggedOpModeRobot extends RobotBase {
   private <T> Optional<ConstructorMatch<T>> findOpModeConstructor(Class<T> cls) {
     Optional<ConstructorMatch<T>> ctor;
 
-    // try 2-parameter constructor
-    if (userControlsBaseClass.isPresent()) {
-      ctor = ConstructorMatch.findBestConstructor(cls, getClass(), userControlsBaseClass.get());
-      if (ctor.isPresent()) {
-        return ctor;
-      }
-    }
-
     // try 1-parameter constructor with RobotBase parameter
     ctor = ConstructorMatch.findBestConstructor(cls, getClass());
     if (ctor.isPresent()) {
       return ctor;
-    }
-
-    // try 1-parameter constructor with UserControls parameter
-    if (userControlsBaseClass.isPresent()) {
-      ctor = ConstructorMatch.findBestConstructor(cls, userControlsBaseClass.get());
-      if (ctor.isPresent()) {
-        return ctor;
-      }
     }
 
     // try no-parameter constructor
@@ -188,15 +130,10 @@ public abstract class LoggedOpModeRobot extends RobotBase {
       return null;
     }
     try {
-      if (userControlsInstance != null) {
-        return constructor.get().newInstance(this, userControlsInstance);
-      } else {
-        return constructor.get().newInstance(this);
-      }
+      return constructor.get().newInstance(this);
     } catch (ReflectiveOperationException e) {
-      DriverStationErrors.reportError(
-          "Could not instantiate OpMode " + cls.getSimpleName(), e.getStackTrace());
-      return null;
+      throw new RuntimeException(
+          "Could not instantiate OpMode " + cls.getSimpleName(), e.getCause());
     }
   }
 
@@ -218,7 +155,8 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     if (cls.getEnclosingClass() != null && !Modifier.isStatic(modifiers)) {
       throw new IllegalArgumentException("is a non-static inner class");
     }
-    // it must have a public no-arg constructor or a public constructor that accepts this class
+    // it must have a public no-arg constructor or a public constructor that accepts
+    // this class
     // (or a superclass/interface) as an argument
     if (findOpModeConstructor(cls).isEmpty()) {
       throw new IllegalArgumentException(
@@ -231,23 +169,23 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * Adds an opmode using a factory function that creates the opmode. It's necessary to call
    * publishOpModes() to make the added mode visible to the driver station.
    *
-   * @param factory factory function to create the opmode
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
    * @param description description of the operating mode
    * @param textColor text color, or null for default
    * @param backgroundColor background color, or null for default
+   * @param factory factory function to create the opmode
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpModeFactory(
-      Supplier<OpMode> factory,
+  public void addOpMode(
       RobotMode mode,
       String name,
       String group,
       String description,
       Color textColor,
-      Color backgroundColor) {
+      Color backgroundColor,
+      Supplier<OpMode> factory) {
     long id = RobotState.addOpMode(mode, name, group, description, textColor, backgroundColor);
     opModes.put(id, new OpModeFactory(name, factory));
   }
@@ -256,44 +194,43 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * Adds an opmode using a factory function that creates the opmode. It's necessary to call
    * publishOpModes() to make the added mode visible to the driver station.
    *
-   * @param factory factory function to create the opmode
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
    * @param description description of the operating mode
+   * @param factory factory function to create the opmode
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpModeFactory(
-      Supplier<OpMode> factory, RobotMode mode, String name, String group, String description) {
-    addOpModeFactory(factory, mode, name, group, description, null, null);
+  public void addOpMode(
+      RobotMode mode, String name, String group, String description, Supplier<OpMode> factory) {
+    addOpMode(mode, name, group, description, null, null, factory);
   }
 
   /**
    * Adds an opmode using a factory function that creates the opmode. It's necessary to call
    * publishOpModes() to make the added mode visible to the driver station.
    *
-   * @param factory factory function to create the opmode
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
+   * @param factory factory function to create the opmode
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpModeFactory(
-      Supplier<OpMode> factory, RobotMode mode, String name, String group) {
-    addOpModeFactory(factory, mode, name, group, "");
+  public void addOpMode(RobotMode mode, String name, String group, Supplier<OpMode> factory) {
+    addOpMode(mode, name, group, "", factory);
   }
 
   /**
    * Adds an opmode using a factory function that creates the opmode. It's necessary to call
    * publishOpModes() to make the added mode visible to the driver station.
    *
-   * @param factory factory function to create the opmode
    * @param mode robot mode
    * @param name name of the operating mode
+   * @param factory factory function to create the opmode
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpModeFactory(Supplier<OpMode> factory, RobotMode mode, String name) {
-    addOpModeFactory(factory, mode, name, "");
+  public void addOpMode(RobotMode mode, String name, Supplier<OpMode> factory) {
+    addOpMode(mode, name, "", factory);
   }
 
   /**
@@ -303,32 +240,32 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * specific parameter type is used). It's necessary to call publishOpModes() to make the added
    * mode visible to the driver station.
    *
-   * @param cls class to add
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
    * @param description description of the operating mode
    * @param textColor text color, or null for default
    * @param backgroundColor background color, or null for default
+   * @param cls class to add
    * @throws IllegalArgumentException if class does not meet criteria
    */
   public void addOpMode(
-      Class<? extends OpMode> cls,
       RobotMode mode,
       String name,
       String group,
       String description,
       Color textColor,
-      Color backgroundColor) {
+      Color backgroundColor,
+      Class<? extends OpMode> cls) {
     checkOpModeClass(cls);
-    addOpModeFactory(
-        () -> constructOpModeClass(cls),
+    addOpMode(
         mode,
         name,
         group,
         description,
         textColor,
-        backgroundColor);
+        backgroundColor,
+        () -> constructOpModeClass(cls));
   }
 
   /**
@@ -338,16 +275,16 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * specific parameter type is used). It's necessary to call publishOpModes() to make the added
    * mode visible to the driver station.
    *
-   * @param cls class to add
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
    * @param description description of the operating mode
+   * @param cls class to add
    * @throws IllegalArgumentException if class does not meet criteria
    */
   public void addOpMode(
-      Class<? extends OpMode> cls, RobotMode mode, String name, String group, String description) {
-    addOpMode(cls, mode, name, group, description, null, null);
+      RobotMode mode, String name, String group, String description, Class<? extends OpMode> cls) {
+    addOpMode(mode, name, group, description, null, null, cls);
   }
 
   /**
@@ -357,14 +294,14 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * specific parameter type is used). It's necessary to call publishOpModes() to make the added
    * mode visible to the driver station.
    *
-   * @param cls class to add
    * @param mode robot mode
    * @param name name of the operating mode
    * @param group group of the operating mode
+   * @param cls class to add
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpMode(Class<? extends OpMode> cls, RobotMode mode, String name, String group) {
-    addOpMode(cls, mode, name, group, "");
+  public void addOpMode(RobotMode mode, String name, String group, Class<? extends OpMode> cls) {
+    addOpMode(mode, name, group, "", cls);
   }
 
   /**
@@ -374,13 +311,13 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * specific parameter type is used). It's necessary to call publishOpModes() to make the added
    * mode visible to the driver station.
    *
-   * @param cls class to add
    * @param mode robot mode
    * @param name name of the operating mode
+   * @param cls class to add
    * @throws IllegalArgumentException if class does not meet criteria
    */
-  public void addOpMode(Class<? extends OpMode> cls, RobotMode mode, String name) {
-    addOpMode(cls, mode, name, "");
+  public void addOpMode(RobotMode mode, String name, Class<? extends OpMode> cls) {
+    addOpMode(mode, name, "", cls);
   }
 
   private void addOpModeClassImpl(
@@ -457,12 +394,12 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     addAnnotatedOpModeImpl(cls, auto, teleop, utility);
   }
 
-  private void addAnnotatedOpModeClass(String name) {
-    // trim ".class" from end
-    String className = name.replace('/', '.').substring(0, name.length() - 6);
+  private void addAnnotatedOpModeClass(String className) {
     Class<? extends OpMode> cls;
     try {
-      cls = Class.forName(className).asSubclass(OpMode.class);
+      cls =
+          Class.forName(className, false, Thread.currentThread().getContextClassLoader())
+              .asSubclass(OpMode.class);
     } catch (ClassNotFoundException | ClassCastException e) {
       return;
     }
@@ -479,17 +416,19 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     }
   }
 
-  private void addAnnotatedOpModeClassesDir(File root, File dir, String packagePath) {
+  private void addAnnotatedOpModeClassesDir(
+      File root, File dir, String packageName, Set<String> classNames) {
     File[] files = dir.listFiles();
     if (files == null) {
       return;
     }
     for (File file : files) {
       if (file.isDirectory()) {
-        addAnnotatedOpModeClassesDir(root, file, packagePath);
+        addAnnotatedOpModeClassesDir(root, file, packageName, classNames);
       } else if (file.getName().endsWith(".class")) {
         String relPath = root.toPath().relativize(file.toPath()).toString().replace('\\', '/');
-        addAnnotatedOpModeClass(packagePath + "." + relPath);
+        String relClassName = relPath.substring(0, relPath.length() - 6).replace('/', '.');
+        classNames.add(packageName.isEmpty() ? relClassName : packageName + "." + relClassName);
       }
     }
   }
@@ -505,6 +444,7 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     String packageName = pkg.getName();
     String packagePath = packageName.replace('.', '/');
     ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+    Set<String> classNames = new TreeSet<>();
 
     try {
       Enumeration<URL> resources = classLoader.getResources(packagePath);
@@ -529,19 +469,28 @@ public abstract class LoggedOpModeRobot extends RobotBase {
               if (!name.startsWith(packagePath) || !name.endsWith(".class")) {
                 continue;
               }
-              addAnnotatedOpModeClass(name);
+              String className = name.substring(0, name.length() - 6).replace('/', '.');
+              classNames.add(className);
             }
           }
         } else if ("file".equals(resource.getProtocol())) {
           // Handle .class files in directories
           File dir = new File(resource.toURI());
           if (dir.exists() && dir.isDirectory()) {
-            addAnnotatedOpModeClassesDir(dir, dir, packagePath);
+            addAnnotatedOpModeClassesDir(dir, dir, packageName, classNames);
           }
         }
       }
     } catch (IOException | URISyntaxException e) {
       e.printStackTrace();
+    }
+
+    // Add all found classes in alphabetical order to ensure deterministic order
+    // across platforms. This differs from the original WPILib behavior, but is
+    // necessary to ensure that OpMode IDs are consistent across platforms in case
+    // of a name hash conflict (since the resolution depends on registration order).
+    for (String className : classNames) {
+      addAnnotatedOpModeClass(className);
     }
   }
 
@@ -571,12 +520,12 @@ public abstract class LoggedOpModeRobot extends RobotBase {
   }
 
   /** Default loop period. */
-  public static final double defaultPeriodSecs = 0.02;
+  public static final double DEFAULT_PERIOD = 0.02;
 
   /** Constructor with default period. */
   @SuppressWarnings("this-escape")
-  protected LoggedOpModeRobot() {
-    this(defaultPeriodSecs);
+  public LoggedOpModeRobot() {
+    this(DEFAULT_PERIOD);
   }
 
   /**
@@ -585,61 +534,24 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * @param period the period at which to run the robot and opmode periodic callbacks.
    */
   @SuppressWarnings("this-escape")
-  protected LoggedOpModeRobot(double period) {
-    periodSecs = period;
-    periodUs = (long) (period * 1e6);
-
+  public LoggedOpModeRobot(double period) {
+    // Create our own notifier and callback queue (match C++)
     NotifierJNI.setNotifierName(notifier, "LoggedOpModeRobot");
+    this.periodNs = (long) (period * 1_000_000_000.0);
 
-    // Drop once Logger.start()'s install check accepts this class alongside LoggedRobot.
+    watchdog = new Watchdog(Seconds.of(period), this::printLoopOverrunMessage);
+
+    // TEMPORARY: the released Logger.start() only accepts LoggedRobot subclasses and would exit.
+    // AdvantageKit main teaches Logger about this class; drop this once that is released.
     Logger.AdvancedHooks.disableRobotBaseCheck();
 
-    loopOverrunAlert =
-        new Alert("Loop time of \"" + periodSecs + "\"s overrun", Alert.Level.MEDIUM);
-    watchdog = new Watchdog(Seconds.of(periodSecs), () -> loopOverrunAlert.set(true));
-
-    // Check to see if we have a DS annotation
-    UserControlsInstance userControlsAnnotation =
-        getClass().getAnnotation(UserControlsInstance.class);
-    if (userControlsAnnotation != null) {
-      userControlsBaseClass = Optional.of(userControlsAnnotation.value());
-    } else {
-      userControlsBaseClass = Optional.empty();
-    }
-    // Scan for annotated opmode classes within the derived class's package and subpackages
+    // Scan for annotated opmode classes within the derived class's package and
+    // subpackages
     addAnnotatedOpModeClasses(getClass().getPackage());
     RobotState.publishOpModes();
 
-    HAL.reportUsage("Framework", "AdvantageKit");
-    HAL.reportUsage("LoggingFramework", "AdvantageKit");
-  }
-
-  /**
-   * Add a callback to run at a specific period.
-   *
-   * <p>The callback runs inline in the robot loop, at the nearest whole multiple of the loop
-   * period.
-   *
-   * @param callback The callback to run.
-   * @param period The period at which to run the callback, rounded to a multiple of the loop
-   *     period.
-   */
-  public void addPeriodic(Runnable callback, double period) {
-    userCallbacks.add(new PeriodicCallback(callback, cyclesPer(period)));
-  }
-
-  /** Loop cycles per callback period, at least one. */
-  private long cyclesPer(double periodSeconds) {
-    return Math.max(1, Math.round(periodSeconds / periodSecs));
-  }
-
-  /** Runs the callbacks whose period comes around on this cycle. */
-  private void runCallbacks(List<PeriodicCallback> callbacks) {
-    for (PeriodicCallback callback : callbacks) {
-      if (cycleCount % callback.everyNCycles() == 0) {
-        callback.func().run();
-      }
-    }
+    UsageReporting.reportUsage("Framework", "AdvantageKit_LoggedOpModeRobot");
+    UsageReporting.reportUsage("LoggingFramework", "AdvantageKit");
   }
 
   /**
@@ -648,7 +560,7 @@ public abstract class LoggedOpModeRobot extends RobotBase {
    * @return The period at which robot and opmode periodic callbacks are run.
    */
   public double getPeriod() {
-    return periodSecs;
+    return (double) periodNs / 1_000_000_000.0;
   }
 
   /**
@@ -684,21 +596,28 @@ public abstract class LoggedOpModeRobot extends RobotBase {
   public void nonePeriodic() {}
 
   /**
-   * Return the system clock time in microseconds for the start of the current periodic loop. This
-   * is in the same time base as Timer.getMonotonicTimestamp(), but is stable through a loop. It is
-   * updated once per cycle, before any periodic callback runs.
+   * Return the system clock time in nanoseconds for the start of the current loop cycle. This is
+   * the same as Timer.getTimestamp() and Logger.getTimestamp(), but is stable through a loop. It is
+   * updated at the beginning of every loop cycle.
    *
-   * @return Robot running time in microseconds, as of the start of the current loop cycle.
+   * @return Robot running time in nanoseconds, as of the start of the current loop cycle.
    */
   public long getLoopStartTime() {
-    return loopStartTimeUs;
+    return Logger.getTimestamp();
   }
 
   /** Main robot loop function. Handles disabled state logic and opmode management. */
   private void loopFunc() {
+    DriverStationBackend.refreshData();
+
+    // Get current enabled state and opmode
+    DriverStationBackend.refreshControlWordFromCache(word);
     watchdog.reset();
-    boolean enabled = word.isEnabled();
+    final boolean enabled = word.isEnabled();
     long modeId = word.isDSAttached() ? word.getOpModeId() : 0;
+
+    boolean modeChanged = modeId != lastModeId;
+    lastModeId = modeId;
 
     if (!calledDriverStationConnected && word.isDSAttached()) {
       calledDriverStationConnected = true;
@@ -706,39 +625,37 @@ public abstract class LoggedOpModeRobot extends RobotBase {
       watchdog.addEpoch("driverStationConnected()");
     }
 
-    // Handle opmode changes
-    if (modeId != lastModeId) {
-      // Clean up current opmode
-      if (currentOpMode != null) {
-        opModeCallbacks.clear();
-        opModeStarted = false;
-        currentOpMode.end();
-        currentOpMode.close();
-        currentOpMode = null;
-      }
+    // Handle opmode changes: tear down the old opmode if the selection changed
+    if (modeChanged && currentOpMode != null) {
+      endCurrentOpMode();
+    }
 
-      // Set up new opmode
-      if (modeId != 0) {
-        OpModeFactory factory = opModes.get(modeId);
-        if (factory != null) {
-          // Instantiate the new opmode
-          System.out.println("********** Starting OpMode " + factory.name() + " **********");
-          currentOpMode = factory.supplier().get();
-          if (currentOpMode != null) {
-            // Ensure disabledPeriodic is called at least once
-            currentOpMode.disabledPeriodic();
-            watchdog.addEpoch("opMode.disabledPeriodic()");
-            // periodic() is called inline below; these are the opmode's extra callbacks.
-            for (PeriodicPriorityQueue.Callback callback : currentOpMode.getCallbacks()) {
-              opModeCallbacks.add(
-                  new PeriodicCallback(callback.func, cyclesPer(callback.period / 1e6)));
-            }
+    // Set up new opmode
+    boolean justCreatedOpMode = false;
+    if (modeId != 0 && currentOpMode == null && modeChanged) {
+      OpModeFactory factory = opModes.get(modeId);
+      if (factory != null) {
+        currentOpModeName = factory.name();
+        System.out.println("********** Creating OpMode " + currentOpModeName + " **********");
+        currentOpMode = factory.supplier().get();
+        if (currentOpMode != null) {
+          // Warn about custom callbacks
+          if (!currentOpMode.getCallbacks().isEmpty()) {
+            DriverStationErrors.reportWarning(
+                "OpMode "
+                    + currentOpModeName
+                    + " requested custom callbacks, which are incompatible with AdvantageKit. They will be ignored.",
+                false);
           }
-        } else {
-          DriverStationErrors.reportError("No OpMode found for mode " + modeId, false);
+
+          // Call disabledPeriodic immediately for newly created OpMode
+          currentOpMode.disabledPeriodic();
+          watchdog.addEpoch("opMode.disabledPeriodic()");
+          justCreatedOpMode = true;
         }
+      } else {
+        DriverStationErrors.reportError("No OpMode found for mode " + modeId, false);
       }
-      lastModeId = modeId;
     }
 
     // Handle enabled state changes
@@ -749,12 +666,12 @@ public abstract class LoggedOpModeRobot extends RobotBase {
         disabledExit();
         watchdog.addEpoch("disabledExit()");
       } else {
-        // Transitioning to disabled
-        if (currentOpMode != null && lastEnabledState) {
-          // Was enabled, now disabled
-          currentOpMode.end();
-          opModeStarted = false;
-          watchdog.addEpoch("opMode.end()");
+        // Transitioning to disabled. Only tear down an opmode that was actually
+        // running; a freshly selected opmode entering its disabled phase must
+        // persist so it can be started on the next enable.
+        if (currentOpMode != null && opModeRunning) {
+          endCurrentOpMode();
+          lastModeId = -1; // force recreate next loop
         }
         disabledInit();
         watchdog.addEpoch("disabledInit()");
@@ -763,21 +680,15 @@ public abstract class LoggedOpModeRobot extends RobotBase {
       lastEnabledState = enabled;
     }
 
-    // Start the opmode if enabled and not already started. This single check covers both the
-    // disabled->enabled transition and an opmode constructed while the robot is already enabled.
-    if (enabled && currentOpMode != null && !opModeStarted) {
-      currentOpMode.start();
-      opModeStarted = true;
-      watchdog.addEpoch("opMode.start()");
+    // Start the opmode if enabled and not already started. This single check
+    // covers both the disabled->enabled transition and an opmode constructed
+    // while the robot is already enabled.
+    if (enabled && currentOpMode != null && !opModeRunning) {
+      startCurrentOpMode();
     }
 
     // Call periodic functions based on current state
-    if (enabled) {
-      if (opModeStarted) {
-        currentOpMode.periodic();
-        watchdog.addEpoch("opMode.periodic()");
-      }
-    } else {
+    if (!enabled) {
       // Only call disabledPeriodic if we didn't just call disabledInit
       if (!justCalledDisabledInit) {
         disabledPeriodic();
@@ -785,20 +696,14 @@ public abstract class LoggedOpModeRobot extends RobotBase {
       }
 
       // Call opmode disabledPeriodic if we have one
-      if (currentOpMode != null) {
+      if (currentOpMode != null && !justCreatedOpMode) {
         currentOpMode.disabledPeriodic();
         watchdog.addEpoch("opMode.disabledPeriodic()");
       }
     }
 
-    // Registered callbacks: the opmode's own, then the robot's.
-    runCallbacks(opModeCallbacks);
-    watchdog.addEpoch("opMode callbacks");
-    runCallbacks(userCallbacks);
-    watchdog.addEpoch("addPeriodic callbacks");
-
     // Call nonePeriodic when no opmode is selected
-    if (RobotState.getOpModeId() == 0) {
+    if (modeId == 0) {
       nonePeriodic();
       watchdog.addEpoch("nonePeriodic()");
     }
@@ -807,11 +712,17 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     robotPeriodic();
     watchdog.addEpoch("robotPeriodic()");
 
+    // Call OpMode periodic
+    if (enabled && currentOpMode != null && opModeRunning) {
+      currentOpMode.periodic();
+      watchdog.addEpoch("opMode.periodic()");
+    }
+
     // Always observe user program state
     DriverStationJNI.observeUserProgram(word.getNative());
 
-    SmartDashboard.updateValues();
-    watchdog.addEpoch("SmartDashboard.updateValues()");
+    TunableRegistry.update();
+    watchdog.addEpoch("TunableRegistry.update()");
 
     // Call simulationPeriodic if in simulation
     if (isSimulation()) {
@@ -832,17 +743,42 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     }
   }
 
+  private void startCurrentOpMode() {
+    if (currentOpMode == null || opModeRunning) {
+      return;
+    }
+
+    System.out.println("********** Starting OpMode " + currentOpModeName + " **********");
+    opModeRunning = true;
+    currentOpMode.start();
+    watchdog.addEpoch("opMode.start()");
+  }
+
+  private void endCurrentOpMode() {
+    if (opModeRunning) {
+      System.out.println("********** Ending OpMode " + currentOpModeName + " **********");
+
+      currentOpMode.end();
+      watchdog.addEpoch("opMode.end()");
+      opModeRunning = false;
+    }
+
+    System.out.println("********** Closing OpMode " + currentOpModeName + " **********");
+    currentOpMode.close();
+    currentOpMode = null;
+    currentOpModeName = null;
+  }
+
   /** Provide an alternate "main loop" via startCompetition(). */
   @Override
-  @SuppressWarnings("UnsafeFinalization")
-  public void startCompetition() {
+  public final void startCompetition() {
     try {
       // Robot init methods
       long initStart = RobotController.getMonotonicTime();
       if (isSimulation()) {
         simulationInit();
       }
-      long initEnd = RobotController.getMonotonicTime(); // Includes Robot constructor
+      long initEnd = RobotController.getMonotonicTime(); // Includes Robot constructor and robotInit
 
       // Register auto logged outputs
       AutoLogOutputManager.addObject(this);
@@ -850,21 +786,21 @@ public abstract class LoggedOpModeRobot extends RobotBase {
       // Save data from init cycle
       Logger.periodicAfterUser(initEnd - initStart, 0);
 
-      System.out.println("********** Robot program startup complete **********");
-
       // Tell the DS that the robot is ready to be enabled
+      System.out.println("********** Robot program startup complete **********");
       DriverStationBackend.observeUserProgramStarting();
 
-      // Loop forever, calling the appropriate mode-dependent function
+      // Loop foreve
       while (true) {
         if (useTiming) {
-          long currentTimeUs = RobotController.getMonotonicTime();
-          if (nextCycleUs < currentTimeUs) {
+          long currentTimeNs = RobotController.getMonotonicTime();
+          if (nextCycleNs < currentTimeNs) {
             // Loop overrun, start next cycle immediately
-            nextCycleUs = currentTimeUs;
+            nextCycleNs = currentTimeNs;
           } else {
             // Wait before next cycle
-            NotifierJNI.setNotifierAlarm(notifier, nextCycleUs, 0, true, true);
+            NotifierJNI.setNotifierAlarm(notifier, nextCycleNs, 0, true, true);
+
             try {
               WPIUtilJNI.waitForObject(notifier);
             } catch (InterruptedException ex) {
@@ -873,25 +809,19 @@ public abstract class LoggedOpModeRobot extends RobotBase {
               break;
             }
           }
-          nextCycleUs += periodUs;
+          nextCycleNs += periodNs;
         }
 
         long periodicBeforeStart = RobotController.getMonotonicTime();
-        loopStartTimeUs = periodicBeforeStart;
         Logger.periodicBeforeUser();
-        // Refresh DS data after periodicBeforeUser (replay loads it there) and before user code
-        DriverStationBackend.refreshData();
-        DriverStationBackend.refreshControlWordFromCache(word);
         long userCodeStart = RobotController.getMonotonicTime();
         loopFunc();
         long userCodeEnd = RobotController.getMonotonicTime();
-        cycleCount++;
 
         gcStatsCollector.update();
         Logger.periodicAfterUser(userCodeEnd - userCodeStart, userCodeStart - periodicBeforeStart);
       }
     } catch (Exception exception) {
-      // Exception thrown, log crash information
       StringWriter stringWriter = new StringWriter();
       exception.printStackTrace(new PrintWriter(stringWriter));
       Logger.periodicAfterUser(0, 0, stringWriter.toString());
@@ -917,8 +847,12 @@ public abstract class LoggedOpModeRobot extends RobotBase {
 
   /** Ends the main loop in startCompetition(). */
   @Override
-  public void endCompetition() {
+  public final void endCompetition() {
     NotifierJNI.destroyNotifier(notifier);
+  }
+
+  private void printLoopOverrunMessage() {
+    DriverStationErrors.reportWarning("Loop time of " + getPeriod() + "s overrun\n", false);
   }
 
   /** Prints list of epochs added so far and their times. */
@@ -926,8 +860,13 @@ public abstract class LoggedOpModeRobot extends RobotBase {
     watchdog.printEpochs();
   }
 
+  // TEMPORARY: AdvantageKit main moved GC stats into Logger, which the released Logger does not do
+  // yet. Same keys main uses for this class. Drop this once that is released.
+  private final GcStatsCollector gcStatsCollector = new GcStatsCollector();
+
   private static final class GcStatsCollector {
-    private List<GarbageCollectorMXBean> gcBeans = ManagementFactory.getGarbageCollectorMXBeans();
+    private final List<GarbageCollectorMXBean> gcBeans =
+        ManagementFactory.getGarbageCollectorMXBeans();
     private final long[] lastTimes = new long[gcBeans.size()];
     private final long[] lastCounts = new long[gcBeans.size()];
 
@@ -944,8 +883,8 @@ public abstract class LoggedOpModeRobot extends RobotBase {
         lastCounts[i] = gcCount;
       }
 
-      Logger.recordOutput("LoggedRobot/GCTimeMS", (double) accumTime);
-      Logger.recordOutput("LoggedRobot/GCCounts", (double) accumCounts);
+      Logger.recordOutput("LoggedOpModeRobot/GCTimeMS", (double) accumTime);
+      Logger.recordOutput("LoggedOpModeRobot/GCCounts", (double) accumCounts);
     }
   }
 }

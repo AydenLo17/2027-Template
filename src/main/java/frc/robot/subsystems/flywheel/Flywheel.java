@@ -25,7 +25,7 @@ import org.wpilib.system.RobotController;
  * Flywheel - second example subsystem, on a TalonFX alone. Same shape as {@link
  * frc.robot.subsystems.arm.Arm}, but velocity instead of position.
  */
-public class Flywheel extends Mechanism {
+public class Flywheel implements Mechanism {
   private final LoggedTalonFX motor = new LoggedTalonFX(21, TunerConstants.kCANBus, "Flywheel");
   private final MotionMagicVelocityVoltage velocityOut = new MotionMagicVelocityVoltage(0);
 
