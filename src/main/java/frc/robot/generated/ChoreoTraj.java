@@ -21,13 +21,6 @@ public record ChoreoTraj(
     Pose2d initialPoseBlue,
     Pose2d endPoseBlue
 ) {
-    public static final ChoreoTraj Example = new ChoreoTraj(
-        "Example",
-        OptionalInt.empty(),
-        1.51526,
-        new Pose2d(3.69035, 7.30892, Rotation2d.fromRadians(0)),
-        new Pose2d(7.90019, 5.76921, Rotation2d.fromRadians(0))
-    );
     public static final ChoreoTraj PickupToScore = new ChoreoTraj(
         "PickupToScore",
         OptionalInt.empty(),
@@ -48,7 +41,6 @@ public record ChoreoTraj(
      * This allows for trajectory data to be looked up with strings during runtime.
      */
     public static final Map<String, ChoreoTraj> ALL_TRAJECTORIES = Map.ofEntries(
-        Map.entry("Example", Example),
         Map.entry("PickupToScore", PickupToScore),
         Map.entry("ScoreToPickup", ScoreToPickup)
     );
