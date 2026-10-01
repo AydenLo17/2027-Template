@@ -7,7 +7,7 @@ Hemlock 5712's robot-code template for the WPILib **2027 alpha** stack:
 - **Java 25**, deploys to **SystemCore** (not roboRIO)
 - **GradleRIO** `2027.0.0-alpha-7`, **Phoenix 6** `26.70.0-alpha-2`, **LimelightLib** `2.0.0-beta9-alpha7`
 - **AdvantageKit** `27.0.0-alpha-6` with log replay — every device goes through a logged wrapper, and CI checks that replay reproduces a recording
-- Autonomous with `DriveToPose` (CTRE `LinearPath`); **ChoreoLib** `2027.0.0-alpha-3` is installed for trajectory autos (no PathPlanner)
+- Autonomous with **Choreo** trajectories (`FollowTrajectory`, ChoreoLib `2027.0.0-alpha-3`) and straight-line `DriveToPose`; no PathPlanner
 
 > `2027-dev` is the default branch. The `main` branch is the older 2026-season template.
 

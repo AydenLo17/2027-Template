@@ -183,6 +183,9 @@ public class ScoreAndLeaveOpMode extends PeriodicOpMode {
   stays exact. Use `Scheduler.getDefault().addPeriodic(...)` instead.
 - Author field poses **blue-origin**; [DriveToPose](src/main/java/frc/robot/commands/DriveToPose.java)
   flips them for red. See the `game-info` skill.
+- For a path, draw it in Choreo and copy
+  [ChoreoExampleOpMode](src/main/java/frc/robot/opmodes/ChoreoExampleOpMode.java): load it by its
+  generated `ChoreoTraj` name and `await` `FollowTrajectory.follow(...)` in a coroutine.
 
 **It doesn't appear on the driver station?** Public, non-abstract, annotated with a `name`, in
 `frc.robot` or a subpackage, with a `(Robot robot)` or no-arg public constructor. Discovery is at

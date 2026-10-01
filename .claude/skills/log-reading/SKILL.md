@@ -81,6 +81,9 @@ they have no `/RealOutputs/` prefix; the derived speeds below still do:
 | `/RealOutputs/Drivetrain/TranslationSpeedMps` | `double` | `hypot(vx, vy)` |
 | `/RealOutputs/Drivetrain/OdometryFrequencyHz` | `double` | `1 / OdometryPeriod` (≈250 Hz on CAN FD) |
 | `/RealOutputs/Drivetrain/OdometrySamplesPerLoop` | `int64` | How many samples the loop drained |
+| `/RealOutputs/Trajectory/SetpointPose` | `struct:Pose2d` | Where `FollowTrajectory` wants the robot this loop (already flipped for red). Graph against `Drivetrain/EstimatedPose` to tune the follower |
+| `/RealOutputs/Trajectory/ErrorMeters` | `double` | Distance between that setpoint and `EstimatedPose`. Logged only while a path runs |
+| `/RealOutputs/Trajectory/Name` | `string` | Which Choreo path is running |
 | `/RealOutputs/Drivetrain/EstimatedPose` | `struct:Pose2d` | **Our** re-integrated pose — what `DriveMechanism.getPose()` returns, so this is the pose every command drives on. Unlike `Drivetrain/Pose` it recomputes in replay |
 | `/RealOutputs/Drivetrain/EstimatedPoseErrorMeters` | `double` | How far our estimate sits from CTRE's. Runs ≤ 9 mm in practice; a jump means the re-integration stopped matching |
 | `/RealOutputs/Drivetrain/Request` | `string` | The `SwerveRequest` subclass in force |

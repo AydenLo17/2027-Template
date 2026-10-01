@@ -56,6 +56,7 @@ falls back rather than sitting silently disabled.
 | `-Pmode=teleop` | Auto-enable in TELEOPERATED. Runs **"Teleop"**. |
 | `-Pmode=utility` | Auto-enable in UTILITY (the renamed "Test"). Runs **"Stow"** — arm only, no drivetrain, so it's the clean way to isolate mechanism behavior. |
 | `-Pmode=<mode>:<name>` | Pick the OpMode of `<mode>` whose annotation `name` matches `<name>`. |
+| `-Palliance=red` / `-Palliance=blue` | Alliance for an auto-enabled run. Unset reads as blue, so `-Palliance=red` is the only way to exercise red-side path flipping in sim. |
 | `-PstopAfter=<seconds>` | Exit on its own after N seconds. Without it the sim runs until killed, so scripts and CI need this. Works with `-Pmode=disabled` too. |
 | `-Pmode=disabled -PstopAfter=<n>` | Record a fixed-length log with the robot **never enabled** — the disabled first pass of the `device-bringup` skill. |
 | (omitted / `-Pmode=disabled`) | Stay disabled. |

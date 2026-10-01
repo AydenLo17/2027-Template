@@ -47,6 +47,8 @@ comfortable:
 
 - `subsystems/DriveMechanism.java` — the swerve wrapper.
 - `commands/DriveToPose.java`, `commands/DriveToTag.java` — drive to a field pose / to an AprilTag.
+- `commands/FollowTrajectory.java` + `opmodes/ChoreoExampleOpMode.java` — follow a path drawn in
+  the Choreo app; the OpMode is also the coroutine-style auto to copy.
 - `subsystems/vision/Vision.java` — feeds AprilTag pose estimates from the cameras (LimelightLib
   vendordep) into the drivetrain's pose estimator.
 - `subsystems/CommandSwerveDrivetrain.java`, `generated/TunerConstants.java` — generated
@@ -140,7 +142,8 @@ three rows) is as far as most routines ever need to go:**
 | Advanced: a hold spanning many steps, loops, branches | coroutine: `fork` holds, `await` finishers | `fork` never waits; only `await` waits |
 
 Coroutines are taught in the **workshop repo** (branch `6-Coroutines`);
-`opmodes/StateMachineTeleop.java` here shows teleop as a state machine.
+`opmodes/ChoreoExampleOpMode.java` here is an auto written as one, and
+`opmodes/StateMachineTeleop.java` shows teleop as a state machine.
 
 Tip: `.withTimeout(seconds)` on any `.until(...)` step is the seatbelt — if a mechanism never
 quite reaches its setpoint, the auto moves on instead of burning the whole period stuck.

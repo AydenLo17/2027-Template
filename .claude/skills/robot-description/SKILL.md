@@ -60,6 +60,7 @@ constructor taking `(Robot robot)` (or no args). Selecting a mode prints
 | [TeleopOpMode.java](src/main/java/frc/robot/opmodes/TeleopOpMode.java) | `@Teleop("Teleop")` | Driver experience. Xbox controller on port 0; field-centric swerve as the drivetrain default command. **LT** = `intake()`, **RB** = `score()`, **RT** = `stow()` (superstructure presets, `whileTrue`); **A** = `DriveToTag` align (camera `robot.limelightBR`); **Y** = `autoScore()` (arm to scoring pose + flywheel spin-up; releasing **Y** stops the flywheel). |
 | [StateMachineTeleop.java](src/main/java/frc/robot/opmodes/StateMachineTeleop.java) | `@Teleop("State Machine (no driving)")` | The superstructure as a Commands-v3 `StateMachine`: named states (stowed/pickup/prep/scoring), `when(...)` / `whenComplete()` transitions, enter/exit hooks. No drive controls — a superstructure showcase. |
 | [DriveDistanceOpMode.java](src/main/java/frc/robot/opmodes/DriveDistanceOpMode.java) | `@Autonomous("Drive 2 Meters")` | The simplest auto and the first closed loop: one [DriveDistance](src/main/java/frc/robot/commands/DriveDistance.java) with a `.withTimeout(...)` seatbelt. No field frame, no alliance, no profile. |
+| [ChoreoExampleOpMode.java](src/main/java/frc/robot/opmodes/ChoreoExampleOpMode.java) | `@Autonomous("Choreo Example")` | Follows the Choreo path `Example`, written as a coroutine: `await` the pose reset, then `await` the path. The shape to copy for real autos. |
 | [UtilityOpMode.java](src/main/java/frc/robot/opmodes/UtilityOpMode.java) | `@Utility("Stow")` | Safe off-field pose (arm vertical, flywheel stopped). `@Utility` is the renamed 2027 "Test" mode. |
 
 One OpMode of each kind ships, as a starting point to copy. Add a routine = add another annotated class. `start()` schedules the command, `end()` cancels it.
@@ -109,8 +110,26 @@ and the "which composition tool when" table live in `ONBOARDING.md` § "Holds ne
   says why for each.
 
 The drivetrain uses CTRE's `SwerveRequest` types directly (`FieldCentric`, `ApplyFieldVelocity`,
-`ApplyRobotVelocity`, `Idle`). **ChoreoLib is installed but no trajectory follower is written
-yet.** No PathPlanner / maple-sim.
+`ApplyRobotVelocity`, `Idle`). Trajectories come from **Choreo** (below). No PathPlanner /
+maple-sim.
+
+### Choreo paths
+
+- The Choreo project is [src/main/deploy/choreo/Choreo.chor](src/main/deploy/choreo/Choreo.chor);
+  generated `.traj` files sit next to it, which is where `Choreo.loadTrajectory` looks. Its robot
+  config (mass, MOI, wheel radius, gearing, module positions, motor speed) must match
+  `TunerConstants` and the mass/MOI placeholders in `LoggedSwerveDrivetrain`, or Choreo plans
+  paths the robot can't follow. All of them are sim placeholders until there is a real robot.
+- Choreo's codegen writes [generated/ChoreoTraj.java](src/main/java/frc/robot/generated/ChoreoTraj.java)
+  (path names, start/end poses, times) and `ChoreoVars.java`. Refer to paths as
+  `ChoreoTraj.Example.name()`, not a string, so a renamed path is a compile error. Keep
+  "Include ChoreoLib-specific Helpers" **off**: those use ChoreoLib's `AutoFactory`, which is
+  Commands v2.
+- [FollowTrajectory](src/main/java/frc/robot/commands/FollowTrajectory.java) is our v3 follower:
+  `load(name)`, `resetToStart(drivetrain, path)`, `follow(drivetrain, path)`. Feedforward is the
+  path's velocity plus Choreo's per-wheel forces (`ApplyFieldVelocity` wheel force
+  feedforwards), with x/y/heading PID on top. It finishes when the path's time runs out, so it
+  can be `await`ed. Draw paths blue-origin; red is flipped through `AllianceFlip`.
 
 ### Example mechanisms (copy-and-rename for real subsystems)
 
@@ -160,6 +179,7 @@ Two authoring styles coexist; pick whichever reads better. Both are Commands v3.
 | --- | --- | --- |
 | [DriveToPose.java](src/main/java/frc/robot/commands/DriveToPose.java) | classic | Straight-line drive to a blue-origin `Pose2d` on **odometry**, via CTRE `LinearPath` (trapezoid profile feedforward) + per-axis PID feedback. The building block for autonomous. |
 | [DriveToTag.java](src/main/java/frc/robot/commands/DriveToTag.java) | classic | **Vision-only** align to an AprilTag using LimelightLib's `FiducialTarget.getRobotPose_TargetSpace()`; three `ProfiledPIDController`s drive the tag-frame offset to the Limelight's POI standoff (2027 tag frame: +X out of the tag face, +Y tag-left — facing the tag is yaw ±π). |
+| [FollowTrajectory.java](src/main/java/frc/robot/commands/FollowTrajectory.java) | inline (coroutine) | Follows a Choreo trajectory: path velocity + per-wheel force feedforward, x/y/heading PID feedback, flipped for red. Logs `Trajectory/*`. See § Choreo paths. |
 | [DriveDistance.java](src/main/java/frc/robot/commands/DriveDistance.java) | classic | Drive forward a signed distance with one P controller, measured from the start pose. No profile, no field frame — the teaching rung below `DriveToPose`. |
 
 ## Hardware constants — [generated/TunerConstants.java](src/main/java/frc/robot/generated/TunerConstants.java)
@@ -229,6 +249,7 @@ Physics is CTRE's Phoenix 6 swerve plant sim (no maple-sim). Full details in the
 | Drive commands | [commands/](src/main/java/frc/robot/commands/) |
 | v2-style command base | [utils/ClassicCommand.java](src/main/java/frc/robot/utils/ClassicCommand.java) |
 | Swerve constants / IDs / gains | [generated/TunerConstants.java](src/main/java/frc/robot/generated/TunerConstants.java) |
+| Choreo project + paths | [deploy/choreo/](src/main/deploy/choreo/) (`Choreo.chor`, `*.traj`); generated names in [generated/ChoreoTraj.java](src/main/java/frc/robot/generated/ChoreoTraj.java) |
 | Logged device wrappers (replay) | [hardware/](src/main/java/frc/robot/hardware/) — `LoggedTalonFX`, `LoggedCANcoder`, `LoggedLimelight`, `LoggedSwerveDrivetrain` |
 | Per-loop sensor read + log | [hardware/LoggedHardware.java](src/main/java/frc/robot/hardware/LoggedHardware.java) |
 | Bring-up measurements (ratio, offset, kG/kV) | [hardware/BringUp.java](src/main/java/frc/robot/hardware/BringUp.java) — always on, every run |

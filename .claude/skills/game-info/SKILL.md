@@ -52,6 +52,11 @@ Respect these as project conventions rather than re-deriving them:
   `initialize()` (not in the constructor — the alliance isn't known when an OpMode is built), so
   passing it a blue pose is all a routine ever needs to do. **Don't copy MIRROR-symmetry flip code
   from older (2024/2025) projects.**
+- **Choreo paths are drawn blue-origin too.**
+  [FollowTrajectory](src/main/java/frc/robot/commands/FollowTrajectory.java) decides the alliance
+  when the path starts and flips every sample through `AllianceFlip` (pose, velocity, and the
+  per-wheel forces). It does not use ChoreoLib's own flip, so field size has one source of truth.
+  Test the red side in sim with `-Palliance=red` (see `run-sim`); CI runs the Choreo auto on both.
 
 ## AprilTags / vision
 
